@@ -1,0 +1,349 @@
+/* Supabase JS v2 client. Set URL and anon key in config.js. */
+(() => {
+  const cfg = window.APP_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const client = window.supabase && cfg.url && cfg.anonKey
+    ? window.supabase.createClient(cfg.url, cfg.anonKey)
+    : null;
+  let currentUser = null;
+  let profile = null;
+  let requestsCache = [];
+  let reviewStage = null;
+  let employeeCache = [];
+
+  const say = (id, message, good=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=good?'#28724f':'';} };
+  const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const dateText = (s) => s ? new Date(s+'T00:00:00').toLocaleDateString('zh-TW') : '—';
+  const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',approved:'已核准',rejected:'未核准',cancelled:'已取消'}[s]||s);
+  const statusClass = (s) => s==='approved'?'approved':s==='rejected'?'rejected':'pending';
+  const formatRequest = (r, actions='') => `<div class="request-row"><div><b>${esc(r.leave_type)}</b><div class="muted">${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status ${statusClass(r.status)}">${statusText(r.status)}</span></div><div class="row-actions">${actions}</div></div>`;
+
+  function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
+  function showLogin() { $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
+  function goto(page) {
+    document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
+    $('page-'+page)?.classList.remove('hidden');
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',employees:'員工管理'};
+    $('pageTitle').textContent=titles[page]||'總覽';
+    if(page==='history') loadRequests();
+    if(page==='attendance') loadAttendance();
+    if(page==='approvals') loadApprovals();
+    if(page==='employees') loadEmployees();
+  }
+  async function loadProfile() {
+    const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
+    if(error) throw new Error('尚未建立員工資料，請聯絡系統管理者。');
+    profile=data;
+    $('userName').textContent=profile.full_name;
+    $('sideUser').textContent=profile.full_name+(profile.job_title?'｜'+profile.job_title:'')+'｜'+profile.department;
+    $('welcomeName').textContent=profile.full_name;
+    $('userInitial').textContent=(profile.full_name||'員').slice(0,1);
+    const canApprove=['department_manager','admin'].includes(profile.role);
+    $('approvalsNav').classList.toggle('hidden',!canApprove);
+    $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
+    if(profile.must_change_password) $('passwordDialog').showModal();
+  }
+  async function loadOverview() {
+    const [{data:ledger,error:le},{data:requests,error:re}] = await Promise.all([
+      client.from('leave_ledger').select('hours,entry_type,created_at,note').eq('employee_user_id',currentUser.id),
+      client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false})
+    ]);
+    if(le||re) throw new Error((le||re).message);
+    const balance=(ledger||[]).reduce((n,x)=>n+Number(x.hours),0);
+    const used=(ledger||[]).filter(x=>x.entry_type==='deduction').reduce((n,x)=>n+Math.abs(Number(x.hours)),0);
+    $('balanceValue').textContent=balance.toFixed(1).replace(/\.0$/,'');
+    $('usedValue').textContent=used.toFixed(1).replace(/\.0$/,'');
+    $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin'].includes(x.status)).length;
+    $('recentRequests').innerHTML=(requests||[]).slice(0,5).map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
+    const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    const ledgerLabel={grant:'年度給假／補入',deduction:'特休扣抵',adjustment:'人工調整',reversal:'扣抵返還'};
+    $('ledgerHistory').innerHTML=ledgerRows.map(x=>`<div class="request-row"><div><b>${ledgerLabel[x.entry_type]||x.entry_type}</b><div class="muted">${new Date(x.created_at).toLocaleDateString('zh-TW')}</div></div><div>${Number(x.hours)>0?'+':''}${Number(x.hours)} 小時</div><div class="muted">${esc(x.note||'')}</div><div></div></div>`).join('')||'<p class="muted">尚無特休異動明細。</p>';
+  }
+  async function loadRequests() {
+    const {data,error}=await client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+    if(error){$('historyList').textContent=error.message;return;}
+    requestsCache=data||[];
+    $('historyList').innerHTML=requestsCache.map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
+  }
+  async function loadApprovals() {
+    const stages=profile.role==='admin'?['pending_supervisor','pending_admin']:['pending_supervisor'];
+    let query=client.from('leave_requests').select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department,employee_no)').in('status',stages).order('created_at');
+    if(profile.role==='department_manager') query=query.eq('department',profile.department);
+    const {data,error}=await query;
+    if(error){$('approvalList').textContent='讀取失敗：'+error.message;return;}
+    requestsCache=data||[];
+    $('approvalList').innerHTML=requestsCache.map(r=>`<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div><div class="muted">${esc(r.reason||'')}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${statusText(r.status)}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
+    $('approvalList').querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>openReview(b.dataset.review)));
+  }
+  async function loadEmployees() {
+    const {data,error}=await client.from('employee_profiles')
+      .select('user_id,employee_no,full_name,job_title,department,hire_date,role,is_active')
+      .order('department').order('employee_no');
+    if(error){$('employeeList').textContent='讀取失敗：'+error.message;return;}
+    employeeCache=data||[];
+    const ids=employeeCache.map(e=>e.user_id);
+    const {data:ledger,error:ledgerError}=ids.length
+      ? await client.from('leave_ledger').select('employee_user_id,hours').in('employee_user_id',ids)
+      : {data:[],error:null};
+    if(ledgerError){$('employeeList').textContent='讀取特休餘額失敗：'+ledgerError.message;return;}
+    const totals={};
+    (ledger||[]).forEach(x=>totals[x.employee_user_id]=(totals[x.employee_user_id]||0)+Number(x.hours));
+    $('employeeList').innerHTML=`
+      <div class="employee-toolbar"><span class="muted">共 ${employeeCache.length} 位員工｜特休餘額依異動紀錄加總</span><button class="primary" id="addEmployeeButton">＋ 新增員工</button></div>
+      <div class="employee-table-wrap"><table class="employee-table">
+        <thead><tr><th>員工</th><th>部門／職稱</th><th>權限</th><th>特休餘額</th><th>狀態</th><th>管理操作</th></tr></thead>
+        <tbody>${employeeCache.map(e=>`<tr>
+          <td><b>${esc(e.full_name)}</b><small>${esc(e.employee_no)}</small></td>
+          <td>${esc(e.department)}<small>${esc(e.job_title||'—')}</small></td>
+          <td>${esc(({admin:'管理者',department_manager:'部門主管',employee:'一般員工'})[e.role]||e.role)}</td>
+          <td><b>${(totals[e.user_id]||0).toFixed(1).replace(/\.0$/,'')} 小時</b></td>
+          <td><span class="status ${e.is_active?'approved':'rejected'}">${e.is_active?'在職':'停用'}</span></td>
+          <td><div class="employee-actions">
+            <button class="secondary" data-employee-edit="${e.user_id}">修改</button>
+            <button class="secondary" data-employee-balance="${e.user_id}">調整特休</button>
+            <button class="secondary" data-employee-reset-password="${e.user_id}">重設密碼</button>
+            <button class="${e.is_active?'danger':'secondary'}" data-employee-toggle="${e.user_id}">${e.is_active?'停用':'恢復'}</button>
+          </div></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+  const taipeiDate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const taipeiDateTime = (value) => value ? new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)) : '—';
+  async function loadAttendance() {
+    const today=taipeiDate();
+    $('attendanceToday').textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());
+    $('attendanceDateFilter').value=$('attendanceDateFilter').value||today;
+    const {data:mine,error:mineError}=await client.from('attendance_records').select('*').eq('user_id',currentUser.id).order('work_date',{ascending:false}).limit(30);
+    if(mineError){$('myAttendanceList').textContent='讀取失敗：'+mineError.message;return;}
+    const todayRecord=(mine||[]).find(r=>r.work_date===today);
+    $('attendanceStatus').textContent=!todayRecord?'尚未上班打卡':todayRecord.check_out_at?'已完成今日上下班打卡':'已上班打卡，尚未下班';
+    $('clockInButton').disabled=!!todayRecord;
+    $('clockOutButton').disabled=!todayRecord||!!todayRecord.check_out_at;
+    $('myAttendanceList').innerHTML=(mine||[]).map(r=>`<div class="attendance-row"><div><b>${dateText(r.work_date)}</b><small>${r.work_date===today?'今日':''}</small></div><div><span class="muted">上班</span><b>${taipeiDateTime(r.check_in_at)}</b></div><div><span class="muted">下班</span><b>${taipeiDateTime(r.check_out_at)}</b></div><div><span class="status ${r.check_out_at?'approved':'pending'}">${r.check_out_at?'已完成':'未下班'}</span></div></div>`).join('')||'<p class="muted">目前沒有打卡紀錄。</p>';
+    const canViewTeam=['admin','department_manager'].includes(profile.role);
+    $('attendanceAdminSection').classList.toggle('hidden',!canViewTeam);
+    if(canViewTeam) await loadTeamAttendance();
+  }
+  async function loadTeamAttendance() {
+    const date=$('attendanceDateFilter').value||taipeiDate();
+    let query=client.from('attendance_records').select('*').eq('work_date',date).order('department').order('employee_no');
+    if(profile.role==='department_manager') query=query.eq('department',profile.department);
+    const [{data:records,error},{data:people, error:peopleError}]=await Promise.all([
+      query,
+      client.from('employee_profiles').select('user_id,full_name,employee_no,department')
+    ]);
+    if(error||peopleError){$('attendanceTeamList').textContent='讀取失敗：'+(error||peopleError).message;return;}
+    const byId=Object.fromEntries((people||[]).map(p=>[p.user_id,p]));
+    $('attendanceTeamList').innerHTML=(records||[]).map(r=>{
+      const person=byId[r.user_id]||{};
+      return `<div class="attendance-row"><div><b>${esc(person.full_name||r.employee_no)}</b><small>${esc(r.employee_no)}｜${esc(r.department)}</small></div><div><span class="muted">上班</span><b>${taipeiDateTime(r.check_in_at)}</b></div><div><span class="muted">下班</span><b>${taipeiDateTime(r.check_out_at)}</b></div><div><span class="status ${r.check_out_at?'approved':'pending'}">${r.check_out_at?'已完成':'未下班'}</span></div></div>`;
+    }).join('')||'<p class="muted">該日期尚無打卡紀錄。</p>';
+  }
+  async function clockAction(action) {
+    const button=$(action==='clock_in'?'clockInButton':'clockOutButton');
+    button.disabled=true;
+    const {error}=await client.rpc(action);
+    if(error){alert('打卡失敗：'+error.message);await loadAttendance();return;}
+    await loadAttendance();
+  }
+  $('clockInButton').addEventListener('click',()=>clockAction('clock_in'));
+  $('clockOutButton').addEventListener('click',()=>clockAction('clock_out'));
+  $('attendanceRefreshButton').addEventListener('click',loadTeamAttendance);
+  $('attendanceDateFilter').addEventListener('change',loadTeamAttendance);
+  function openEmployeeEdit(id) {
+    const e=employeeCache.find(x=>x.user_id===id); if(!e)return;
+    $('employeeEditUserId').value=e.user_id;
+    $('employeeEditNo').value=e.employee_no;
+    $('employeeEditName').value=e.full_name;
+    $('employeeEditTitle').value=e.job_title||'';
+    $('employeeEditDepartment').value=e.department;
+    $('employeeEditHireDate').value=e.hire_date||'';
+    $('employeeEditRole').value=e.role;
+    $('employeeEditMessage').textContent='';
+    $('employeeEditDialog').showModal();
+  }
+  function openEmployeeBalance(id) {
+    const e=employeeCache.find(x=>x.user_id===id); if(!e)return;
+    $('balanceEmployeeId').value=e.user_id;
+    $('balanceEmployeeName').textContent=e.full_name+'（'+e.employee_no+'）';
+    $('balanceHours').value='';
+    $('balanceNote').value='';
+    $('balanceMessage').textContent='';
+    $('employeeBalanceDialog').showModal();
+  }
+  async function saveEmployeeEdit(ev) {
+    ev.preventDefault();
+    const id=$('employeeEditUserId').value;
+    const payload={full_name:$('employeeEditName').value.trim(),job_title:$('employeeEditTitle').value.trim(),
+      department:$('employeeEditDepartment').value.trim(),hire_date:$('employeeEditHireDate').value||null,
+      role:$('employeeEditRole').value,updated_at:new Date().toISOString()};
+    if(!payload.full_name||!payload.department){say('employeeEditMessage','姓名及部門不可空白。');return;}
+    if(id===currentUser.id && (!profile.is_active || payload.role!=='admin')){say('employeeEditMessage','不可停用自己或移除自己的管理者權限。');return;}
+    const {error}=await client.from('employee_profiles').update(payload).eq('user_id',id);
+    if(error){say('employeeEditMessage','儲存失敗：'+error.message);return;}
+    $('employeeEditDialog').close(); await loadEmployees();
+    if(id===currentUser.id){await loadProfile();}
+  }
+  async function saveEmployeeBalance(ev) {
+    ev.preventDefault();
+    const id=$('balanceEmployeeId').value, hours=Number($('balanceHours').value), note=$('balanceNote').value.trim();
+    if(!Number.isFinite(hours)||hours===0||!note){say('balanceMessage','請輸入非 0 時數及異動原因。');return;}
+    const {error}=await client.rpc('adjust_employee_leave_balance',{p_employee_user_id:id,p_hours:hours,p_note:note});
+    if(error){say('balanceMessage','調整失敗：'+error.message);return;}
+    $('employeeBalanceDialog').close(); await loadEmployees();
+  }
+  async function toggleEmployee(id) {
+    const e=employeeCache.find(x=>x.user_id===id); if(!e)return;
+    if(id===currentUser.id){alert('為避免管理者將自己停用，不能在此操作自己的帳號。');return;}
+    const action=e.is_active?'停用':'恢復';
+    if(!confirm(`確定要${action}「${e.full_name}」嗎？`))return;
+    const {error}=await client.from('employee_profiles').update({is_active:!e.is_active,updated_at:new Date().toISOString()}).eq('user_id',id);
+    if(error){alert(action+'失敗：'+error.message);return;}
+    await loadEmployees();
+  }
+  $('employeeList').addEventListener('click',e=>{
+    if(e.target.closest('#addEmployeeButton')) { openAddEmployee(); return; }
+    const edit=e.target.closest('[data-employee-edit]');
+    const balance=e.target.closest('[data-employee-balance]');
+    const toggle=e.target.closest('[data-employee-toggle]');
+    const reset=e.target.closest('[data-employee-reset-password]');
+    if(edit)openEmployeeEdit(edit.dataset.employeeEdit);
+    if(balance)openEmployeeBalance(balance.dataset.employeeBalance);
+    if(toggle)toggleEmployee(toggle.dataset.employeeToggle);
+    if(reset)resetEmployeePassword(reset.dataset.employeeResetPassword);
+  });
+  async function resetEmployeePassword(id) {
+    const employee=employeeCache.find(x=>x.user_id===id); if(!employee)return;
+    if(id===currentUser.id){alert('不能透過此功能重設自己的密碼。');return;}
+    if(!confirm('確定將「'+employee.full_name+'」的初始密碼重設為員工編號「'+employee.employee_no+'」嗎？重設後首次登入會要求修改密碼。'))return;
+    const {data,error}=await client.functions.invoke('reset-employee-password',{body:{user_id:id}});
+    if(error){
+      let detail=data?.error||error.message||'未知錯誤';
+      try {
+        const response=error.context;
+        if(response && typeof response.clone==='function'){
+          const body=await response.clone().json();
+          detail=body?.error ? body.error+(body.reason?'\n原因：'+body.reason:'')+(body.role?'\n目前權限：'+body.role:'')+(body.is_active!==undefined?'\n帳號啟用狀態：'+body.is_active:'') : JSON.stringify(body);
+        }
+      } catch {}
+      alert('密碼重設失敗：\n'+detail);
+      return;
+    }
+    const confirmedName=data?.fullName||data?.full_name||employee.full_name;
+    const confirmedNo=data?.employeeNo||data?.employee_no||employee.employee_no;
+    if(data?.success!==true){alert('密碼重設尚未完成，請勿交付初始密碼。\n'+(data?.error||'請稍後再試'));return;}
+    alert('密碼已成功重設。\n員工：'+confirmedName+'\n登入帳號：'+confirmedNo.toLowerCase()+'@jinshiuan.local\n初始密碼：'+confirmedNo+'\n請員工首次登入後立即修改密碼。');
+  }
+  function openAddEmployee() {
+    $('addEmployeeForm').reset();
+    $('newEmployeeLeave').value='0';
+    $('addEmployeeMessage').textContent='';
+    $('addEmployeeDialog').showModal();
+  }
+  async function saveNewEmployee(ev) {
+    ev.preventDefault();
+    const payload={
+      employee_no:$('newEmployeeNo').value.trim().toUpperCase(),
+      full_name:$('newEmployeeName').value.trim(),
+      job_title:$('newEmployeeTitle').value.trim(),
+      department:$('newEmployeeDepartment').value.trim(),
+      hire_date:$('newEmployeeHireDate').value||null,
+      role:$('newEmployeeRole').value,
+      initial_leave_hours:Number($('newEmployeeLeave').value||0)
+    };
+    if(!/^[A-Z0-9-]{4,30}$/.test(payload.employee_no)){say('addEmployeeMessage','員工編號請使用 4～30 位英文字母、數字或連字號。');return;}
+    if(!payload.full_name||!payload.department){say('addEmployeeMessage','姓名及部門不可空白。');return;}
+    if(!Number.isFinite(payload.initial_leave_hours)||payload.initial_leave_hours<0){say('addEmployeeMessage','初始特休時數不可小於 0。');return;}
+    const button=$('saveNewEmployee');
+    button.disabled=true; button.textContent='建立中…';
+    const {data,error}=await client.functions.invoke('create-employee',{body:payload});
+    button.disabled=false; button.textContent='建立員工帳號';
+    if(error){say('addEmployeeMessage','建立失敗：'+(data?.error||error.message));return;}
+    $('addEmployeeDialog').close();
+    alert('員工建立成功！\n登入帳號：'+data.account+'\n初始密碼：'+data.initialPassword+'\n請妥善交付員工，首次登入必須修改密碼。');
+    await loadEmployees();
+  }
+  $('employeeEditForm').addEventListener('submit',saveEmployeeEdit);
+  $('addEmployeeForm').addEventListener('submit',saveNewEmployee);
+  $('cancelAddEmployee').addEventListener('click',()=>$('addEmployeeDialog').close());
+  $('employeeBalanceForm').addEventListener('submit',saveEmployeeBalance);
+  $('cancelEmployeeEdit').addEventListener('click',()=>$('employeeEditDialog').close());
+  $('cancelEmployeeBalance').addEventListener('click',()=>$('employeeBalanceDialog').close());
+  async function openReview(id) {
+    const {data,error}=await client.from('leave_requests').select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department)').eq('id',id).single();
+    if(error){alert(error.message);return;}
+    reviewStage=data.status;
+    $('reviewRequestId').value=id;
+    $('reviewTitle').textContent=(data.employee_profiles?.full_name||'員工')+'｜'+data.leave_type+'｜'+data.hours+' 小時';
+    $('reviewNote').value='';
+    $('reviewDialog').showModal();
+  }
+  async function submitReview(decision) {
+    const id=$('reviewRequestId').value;
+    const {error}=await client.rpc('review_leave_request',{p_request_id:id,p_decision:decision,p_review_note:$('reviewNote').value||''});
+    if(error){say('reviewMessage','處理失敗：'+error.message);return;}
+    $('reviewDialog').close();
+    await loadApprovals();
+    await loadOverview();
+  }
+  async function enterSession() {
+    const {data:{user},error}=await client.auth.getUser();
+    if(error||!user){showLogin();return;}
+    currentUser=user;
+    await loadProfile();
+    showApp();
+    await loadOverview();
+  }
+  async function init() {
+    if(!client){$('loginMessage').textContent='系統尚未完成設定：請在 config.js 填入 Supabase URL 與 anon/publishable key。';$('loginForm').querySelector('button[type="submit"]').disabled=true;return;}
+    client.auth.onAuthStateChange((_event,session)=>{if(!session){currentUser=null;profile=null;showLogin();}});
+    try{await enterSession();}catch(e){showLogin();say('loginMessage',e.message);}
+  }
+  $('toggleLoginPassword').addEventListener('click',()=>{
+    const field=$('loginPassword');
+    const visible=field.type==='text';
+    field.type=visible?'password':'text';
+    $('toggleLoginPassword').textContent=visible?'顯示':'隱藏';
+    $('toggleLoginPassword').setAttribute('aria-label',visible?'顯示密碼':'隱藏密碼');
+  });
+  $('loginForm').addEventListener('submit',async e=>{
+    e.preventDefault();say('loginMessage','登入中…');
+    const employeeNo=$('loginId').value.trim();
+    const email=employeeNo.toLowerCase()+'@jinshiuan.local';
+    const password=$('loginPassword').value;
+    const {error}=await client.auth.signInWithPassword({email,password});
+    if(error){say('loginMessage','登入驗證失敗：'+error.message);return;}
+    try{await enterSession();}catch(err){say('loginMessage',err.message);await client.auth.signOut();}
+  });
+  $('logoutButton').addEventListener('click',()=>client.auth.signOut());
+  $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)goto(b.dataset.page);});
+  document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goto(b.dataset.goto)));
+  $('leaveForm').addEventListener('submit',async e=>{
+    e.preventDefault();say('applyMessage','送出中…');
+    const payload={user_id:currentUser.id,leave_type:$('leaveType').value,start_date:$('startDate').value,end_date:$('endDate').value,hours:Number($('leaveHours').value),reason:$('leaveReason').value.trim(),delegate_name:$('delegateName').value.trim()||null,department:profile.department};
+    if(payload.end_date<payload.start_date){say('applyMessage','結束日期不可早於開始日期。');return;}
+    if(payload.leave_type==='特休'){
+      const {data:balance,error}=await client.rpc('get_my_leave_balance');
+      if(error){say('applyMessage','無法確認特休餘額：'+error.message);return;}
+      if(Number(balance)<payload.hours){say('applyMessage','特休時數不足，請確認目前餘額。');return;}
+    }
+    const {error}=await client.from('leave_requests').insert(payload);
+    if(error){say('applyMessage','送出失敗：'+error.message);return;}
+    $('leaveForm').reset();say('applyMessage','申請已送出，請等待簽核。',true);await loadOverview();
+  });
+  $('passwordForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const a=$('newPassword').value,b=$('confirmPassword').value;
+    if(a.length<8||a!==b){say('passwordMessage','請輸入至少 8 碼且兩次相同的新密碼。');return;}
+    const {error}=await client.auth.updateUser({password:a});
+    if(error){say('passwordMessage','更新失敗：'+error.message);return;}
+    const {error:rpcError}=await client.rpc('mark_my_password_changed');
+    if(rpcError){say('passwordMessage','密碼已更新，但帳號狀態更新失敗，請聯絡管理者。');return;}
+    profile.must_change_password=false;$('passwordDialog').close();
+  });
+  $('cancelReview').addEventListener('click',()=>$('reviewDialog').close());
+  $('rejectReview').addEventListener('click',()=>submitReview('rejected'));
+  $('reviewForm').addEventListener('submit',e=>{e.preventDefault();submitReview('approved');});
+  init();
+})();
