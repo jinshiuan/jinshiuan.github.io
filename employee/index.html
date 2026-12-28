@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173b35">
+  <title>今絢企業｜線上請假系統</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <main id="loginView" class="login-shell">
+    <section class="login-card">
+      <div class="brand-mark">J</div>
+      <p class="eyebrow">JINSHIUAN AUTO PARTS LTD.</p>
+      <h1>員工線上請假系統</h1>
+      <p class="muted">請使用員工編號登入</p>
+      <form id="loginForm">
+        <label>員工編號<input id="loginId" autocomplete="username" required></label>
+        <label>密碼
+          <span class="password-field"><input id="loginPassword" type="password" autocomplete="current-password" required><button id="toggleLoginPassword" class="password-toggle" type="button" aria-label="顯示密碼">顯示</button></span>
+        </label>
+        <button class="primary full" type="submit">登入系統</button>
+        <p id="loginMessage" class="message" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <main id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><span class="brand-mark small">J</span><div><b>JINSHIUAN</b><small>員工請假系統</small></div></div>
+      <nav id="mainNav">
+        <button class="nav-item active" data-page="overview">總覽</button>
+        <button class="nav-item" data-page="apply">請假申請</button>
+        <button class="nav-item" data-page="history">我的紀錄</button>
+        <button class="nav-item" data-page="attendance">上下班打卡</button>
+        <button class="nav-item hidden" data-page="approvals" id="approvalsNav">待簽核案件</button>
+        <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
+      </nav>
+      <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
+    </aside>
+
+    <section class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">EMPLOYEE SELF SERVICE</p><h2 id="pageTitle">總覽</h2></div>
+        <div class="user-chip"><span class="avatar" id="userInitial">員</span><span id="userName">員工</span></div>
+      </header>
+
+      <section id="page-overview" class="page">
+        <div class="welcome"><div><p class="eyebrow light">JINSHIUAN AUTO PARTS LTD.</p><h1>您好，<span id="welcomeName">同仁</span></h1><p>在這裡查看假別餘額、提出申請與追蹤簽核進度。</p></div><div class="welcome-icon">☘</div></div>
+        <div class="stat-grid">
+          <article class="stat-card"><span>特休剩餘時數</span><strong id="balanceValue">—</strong><small>小時</small></article>
+          <article class="stat-card"><span>累計已使用特休</span><strong id="usedValue">—</strong><small>小時</small></article>
+          <article class="stat-card"><span>待簽核申請</span><strong id="pendingValue">—</strong><small>筆</small></article>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h3>最近請假紀錄</h3></div><button class="secondary" data-goto="history">查看全部</button></div>
+        <div id="recentRequests" class="panel"><p class="muted">載入中…</p></div>
+        <div class="section-heading"><div><p class="eyebrow">ANNUAL LEAVE LEDGER</p><h3>特休異動明細</h3></div></div>
+        <div id="ledgerHistory" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+
+      <section id="page-apply" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">NEW REQUEST</p><h3>填寫請假申請</h3><p class="muted">送出後依序由部門主管及管理者簽核。</p></div></div>
+        <form id="leaveForm" class="panel form-grid">
+          <label>假別<select id="leaveType" required><option value="特休">特休</option><option value="事假">事假</option><option value="病假">病假</option><option value="補休">補休</option><option value="公假">公假</option><option value="其他">其他</option></select></label>
+          <label>請假時數<input id="leaveHours" type="number" min="0.5" step="0.5" placeholder="例如：8" required></label>
+          <label>開始日期<input id="startDate" type="date" required></label>
+          <label>結束日期<input id="endDate" type="date" required></label>
+          <label class="span-2">請假事由<textarea id="leaveReason" rows="3" required placeholder="請簡要填寫請假原因"></textarea></label>
+          <label class="span-2">職務代理人（選填）<input id="delegateName" placeholder="代理人姓名"></label>
+          <div class="span-2 form-actions"><p id="applyMessage" class="message"></p><button class="primary" type="submit">送出申請</button></div>
+        </form>
+      </section>
+
+      <section id="page-history" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">MY REQUESTS</p><h3>我的請假紀錄</h3></div></div>
+        <div id="historyList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+
+      <section id="page-attendance" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">TIME & ATTENDANCE</p><h3>上下班打卡</h3><p class="muted">打卡時間由系統伺服器記錄，以台灣時間顯示。</p></div></div>
+        <div class="attendance-hero panel">
+          <div><span class="muted">今日日期</span><h2 id="attendanceToday">—</h2><p id="attendanceStatus" class="muted">載入打卡狀態中…</p></div>
+          <div class="attendance-actions"><button class="primary" id="clockInButton" disabled>上班打卡</button><button class="secondary" id="clockOutButton" disabled>下班打卡</button></div>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">MY ATTENDANCE</p><h3>我的打卡紀錄</h3></div></div>
+        <div id="myAttendanceList" class="panel"><p class="muted">載入中…</p></div>
+        <section id="attendanceAdminSection" class="hidden">
+          <div class="section-heading"><div><p class="eyebrow">TEAM ATTENDANCE</p><h3>部門／全公司打卡紀錄</h3><p class="muted">主管僅查看所屬部門；管理者可查看全體。</p></div></div>
+          <div class="panel">
+            <div class="attendance-filter"><label>查詢日期<input id="attendanceDateFilter" type="date"></label><button class="secondary" id="attendanceRefreshButton">重新查詢</button></div>
+            <div id="attendanceTeamList"><p class="muted">載入中…</p></div>
+          </div>
+        </section>
+      </section>
+
+      <section id="page-approvals" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">APPROVAL QUEUE</p><h3>待簽核案件</h3><p class="muted">依您的簽核權限顯示待處理案件。</p></div></div>
+        <div id="approvalList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+
+      <section id="page-employees" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">EMPLOYEE ADMIN</p><h3>員工資料</h3><p class="muted">僅管理者可查看全體員工資料。</p></div></div>
+        <div id="employeeList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+      <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
+    </section>
+  </main>
+
+  <dialog id="passwordDialog" class="dialog-card">
+    <form id="passwordForm">
+      <p class="eyebrow">SECURITY</p><h2>首次登入請設定新密碼</h2>
+      <p class="muted">為保護帳號安全，請勿繼續使用員工編號作為密碼。</p>
+      <label>新密碼<input id="newPassword" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label>再次輸入新密碼<input id="confirmPassword" type="password" minlength="8" required autocomplete="new-password"></label>
+      <p id="passwordMessage" class="message"></p>
+      <button class="primary full" type="submit">更新密碼</button>
+    </form>
+  </dialog>
+  <dialog id="reviewDialog" class="dialog-card">
+    <form id="reviewForm">
+      <p class="eyebrow">REVIEW REQUEST</p><h2 id="reviewTitle">簽核</h2>
+      <input id="reviewRequestId" type="hidden">
+      <label>簽核備註<textarea id="reviewNote" rows="3"></textarea></label>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancelReview">取消</button><button type="button" class="danger" id="rejectReview">退回</button><button type="submit" class="primary" id="approveReview">核准</button></div>
+      <p id="reviewMessage" class="message"></p>
+    </form>
+  </dialog>
+  <dialog id="employeeEditDialog" class="dialog-card wide-dialog">
+    <form id="employeeEditForm">
+      <p class="eyebrow">EMPLOYEE PROFILE</p><h2>修改員工資料</h2>
+      <input id="employeeEditUserId" type="hidden">
+      <label>員工編號（不可修改）<input id="employeeEditNo" disabled></label>
+      <label>姓名<input id="employeeEditName" required></label>
+      <label>職稱<input id="employeeEditTitle"></label>
+      <label>部門<input id="employeeEditDepartment" required></label>
+      <label>到職日<input id="employeeEditHireDate" type="date"></label>
+      <label>系統權限<select id="employeeEditRole"><option value="employee">一般員工</option><option value="department_manager">部門主管</option><option value="admin">管理者</option></select></label>
+      <p class="muted">員工編號同時對應登入帳號，因此不可直接修改。</p>
+      <p id="employeeEditMessage" class="message"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancelEmployeeEdit">取消</button><button type="submit" class="primary">儲存資料</button></div>
+    </form>
+  </dialog>
+  <dialog id="addEmployeeDialog" class="dialog-card wide-dialog">
+    <form id="addEmployeeForm">
+      <p class="eyebrow">NEW EMPLOYEE</p><h2>新增員工及登入帳號</h2>
+      <label>員工編號<input id="newEmployeeNo" required maxlength="30" placeholder="例如：JIN260101"></label>
+      <label>姓名<input id="newEmployeeName" required></label>
+      <label>職稱<input id="newEmployeeTitle" placeholder="例如：專員"></label>
+      <label>部門<input id="newEmployeeDepartment" required placeholder="例如：生產管理"></label>
+      <label>到職日<input id="newEmployeeHireDate" type="date"></label>
+      <label>系統權限<select id="newEmployeeRole"><option value="employee">一般員工</option><option value="department_manager">部門主管</option></select></label>
+      <label class="span-2">初始特休時數<input id="newEmployeeLeave" type="number" min="0" step="0.5" value="0" required></label>
+      <p class="muted">系統會建立員工登入帳號，初始密碼為員工編號，首次登入必須修改。管理者權限不在此處開放新增。</p>
+      <p id="addEmployeeMessage" class="message"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancelAddEmployee">取消</button><button type="submit" class="primary" id="saveNewEmployee">建立員工帳號</button></div>
+    </form>
+  </dialog>
+  <dialog id="employeeBalanceDialog" class="dialog-card">
+    <form id="employeeBalanceForm">
+      <p class="eyebrow">LEAVE BALANCE</p><h2>調整特休時數</h2>
+      <p id="balanceEmployeeName" class="muted"></p><input id="balanceEmployeeId" type="hidden">
+      <label>異動時數（增加填正數，扣減填負數）<input id="balanceHours" type="number" step="0.5" required placeholder="例如：8 或 -4"></label>
+      <label>異動原因<input id="balanceNote" required placeholder="例如：年度補入／特休更正"></label>
+      <p id="balanceMessage" class="message"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancelEmployeeBalance">取消</button><button type="submit" class="primary">確認調整</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
