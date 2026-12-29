@@ -10,6 +10,7 @@
   let requestsCache = [];
   let reviewStage = null;
   let employeeCache = [];
+  let includeInactiveLeaveBalances = false;
 
   const say = (id, message, good=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=good?'#28724f':'';} };
   const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,16 +156,17 @@
     $('leaveBalanceCount').textContent='在職員工 '+active.length+' 位';
     $('leaveBalanceTotal').textContent=activeTotal.toFixed(1).replace(/\\.0$/,'');
     $('leaveBalanceList').innerHTML=`
-      <div class="employee-toolbar"><span class="muted">餘額依特休異動紀錄加總，包含年度給假、扣抵、調整及返還。</span><button class="secondary" id="refreshLeaveBalance" type="button">重新統計</button></div>
+      <div class="employee-toolbar"><span class="muted">餘額依特休異動紀錄加總，包含年度給假、扣抵、調整及返還。</span><div><label style="display:inline-flex;align-items:center;gap:7px;margin:0 12px 0 0;font-weight:500"><input id="showInactiveLeaveBalances" type="checkbox" style="width:auto" ${includeInactiveLeaveBalances?'checked':''}>顯示停用員工</label><button class="secondary" id="refreshLeaveBalance" type="button">重新統計</button></div></div>
       <div class="employee-table-wrap"><table class="employee-table">
         <thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>目前剩餘特休</th><th>在職狀態</th></tr></thead>
-        <tbody>${(people||[]).map(p=>`<tr>
+        <tbody>${(people||[]).filter(p=>includeInactiveLeaveBalances||p.is_active).map(p=>`<tr>
           <td>${esc(p.employee_no)}</td><td><b>${esc(p.full_name)}</b></td><td>${esc(p.department||'—')}</td>
           <td><b>${(totals[p.user_id]||0).toFixed(1).replace(/\\.0$/,'')} 小時</b></td>
           <td><span class="status ${p.is_active?'approved':'rejected'}">${p.is_active?'在職':'停用'}</span></td>
         </tr>`).join('')}</tbody>
       </table></div>`;
     $('refreshLeaveBalance').addEventListener('click',loadLeaveBalanceStats);
+    $('showInactiveLeaveBalances').addEventListener('change',e=>{includeInactiveLeaveBalances=e.target.checked;loadLeaveBalanceStats();});
   }
 
   async function loadEmployees() {
