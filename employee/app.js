@@ -603,31 +603,79 @@
   }
 
   let certificateArchiveRows=[];
+  let standaloneCertificateRows=[];
   function renderCertificateArchive(){
     const q=($('certificateArchiveSearch').value||'').trim().toLowerCase();
     const rows=certificateArchiveRows.filter(x=>[x.file_name,x.document_no,x.applicant_name,x.department,x.subject].some(v=>String(v||'').toLowerCase().includes(q)));
-    $('certificateArchiveList').innerHTML='<p class="muted">共 '+rows.length+' 份證照</p>'+rows.map(x=>'<article class="request-row" style="display:block;margin-bottom:10px"><b>'+esc(x.file_name)+'</b><div class="muted">'+esc(x.document_no||'未編號')+'｜'+esc(x.applicant_name||'')+'｜'+esc(x.department||'')+'</div><div>'+esc(x.subject||'')+'｜上傳時間：'+new Date(x.created_at).toLocaleString('zh-TW')+'</div><div class="row-actions"><a target="_blank" rel="noopener" href="'+x.signed_url+'">開啟／下載證照</a></div></article>').join('')||'<p class="muted">目前沒有證照資料。</p>';
+    $('certificateArchiveList').innerHTML='<p class="muted">共 '+rows.length+' 份簽呈附帶證照</p>'+rows.map(x=>'<article class="request-row" style="display:block;margin-bottom:10px"><b>'+esc(x.file_name)+'</b><div class="muted">'+esc(x.document_no||'未編號')+'｜'+esc(x.applicant_name||'')+'｜'+esc(x.department||'')+'</div><div>'+esc(x.subject||'')+'｜上傳時間：'+new Date(x.created_at).toLocaleString('zh-TW')+'</div><div class="row-actions"><a target="_blank" rel="noopener" href="'+x.signed_url+'">開啟／下載證照</a></div></article>').join('')||'<p class="muted">目前沒有簽呈附帶證照。</p>';
+  }
+  function renderStandaloneCertificates(){
+    const q=($('standaloneCertificateSearch').value||'').trim().toLowerCase();
+    const rows=standaloneCertificateRows.filter(x=>[x.file_name,x.uploader_name,x.uploader_employee_no,x.note].some(v=>String(v||'').toLowerCase().includes(q)));
+    $('standaloneCertificateList').innerHTML='<p class="muted">共 '+rows.length+' 份獨立歸檔證照</p>'+rows.map(x=>'<article class="request-row" style="display:block;margin-bottom:10px"><b>'+esc(x.file_name)+'</b><div class="muted">上傳人：'+esc(x.uploader_name)+'（'+esc(x.uploader_employee_no)+'）｜'+new Date(x.created_at).toLocaleString('zh-TW')+'</div><div>'+esc(x.note||'無備註')+'</div><div class="row-actions"><a target="_blank" rel="noopener" href="'+x.signed_url+'">開啟／下載</a><button class="danger" type="button" data-delete-certificate="'+x.id+'">刪除</button></div></article>').join('')||'<p class="muted">目前沒有獨立歸檔證照。</p>';
+    $('standaloneCertificateList').querySelectorAll('[data-delete-certificate]').forEach(b=>b.addEventListener('click',()=>deleteStandaloneCertificate(b.dataset.deleteCertificate)));
   }
   async function loadCertificateArchive(){
     if(!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)))return;
-    $('certificateArchiveList').innerHTML='<p class="muted">證照資料載入中…</p>';
-    const {data,error}=await client.from('general_approval_attachments').select('id,request_id,file_name,storage_path,created_at').eq('file_category','certificate').order('created_at',{ascending:false});
-    if(error){$('certificateArchiveList').textContent='證照讀取失敗：'+error.message;return;}
-    const ids=[...new Set((data||[]).map(x=>x.request_id))];
+    $('certificateArchiveList').innerHTML='<p class="muted">簽呈證照載入中…</p>';
+    $('standaloneCertificateList').innerHTML='<p class="muted">獨立證照載入中…</p>';
+    const [linked,standalone]=await Promise.all([
+      client.from('general_approval_attachments').select('id,request_id,file_name,storage_path,created_at').eq('file_category','certificate').order('created_at',{ascending:false}),
+      client.from('certificate_archive').select('*').order('created_at',{ascending:false})
+    ]);
+    if(linked.error){$('certificateArchiveList').textContent='簽呈證照讀取失敗：'+linked.error.message;return;}
+    if(standalone.error){$('standaloneCertificateList').textContent='獨立證照讀取失敗：'+standalone.error.message;return;}
+    const ids=[...new Set((linked.data||[]).map(x=>x.request_id))];
     let requests=[];
     if(ids.length){
       const result=await client.from('general_approvals').select('id,document_no,applicant_name,department,subject').in('id',ids);
-      if(result.error){$('certificateArchiveList').textContent='申請資料讀取失敗：'+result.error.message;return;}
+      if(result.error){$('certificateArchiveList').textContent='簽呈資料讀取失敗：'+result.error.message;return;}
       requests=result.data||[];
     }
     const byId=new Map(requests.map(x=>[x.id,x]));
     certificateArchiveRows=[];
-    for(const f of (data||[])){
+    for(const f of (linked.data||[])){
       const signed=await client.storage.from('general-approval-files').createSignedUrl(f.storage_path,3600);
-      if(signed.error)continue;
-      certificateArchiveRows.push({...f,...(byId.get(f.request_id)||{}),signed_url:signed.data.signedUrl});
+      if(!signed.error)certificateArchiveRows.push({...f,...(byId.get(f.request_id)||{}),signed_url:signed.data.signedUrl});
+    }
+    standaloneCertificateRows=[];
+    for(const f of (standalone.data||[])){
+      const signed=await client.storage.from('certificate-archive-files').createSignedUrl(f.storage_path,3600);
+      if(!signed.error)standaloneCertificateRows.push({...f,signed_url:signed.data.signedUrl});
     }
     renderCertificateArchive();
+    renderStandaloneCertificates();
+  }
+  async function uploadStandaloneCertificates(event){
+    event.preventDefault();
+    const files=[...$('standaloneCertificateFiles').files];
+    const allowed=/\.(pdf|jpe?g|png|webp)$/i;
+    if(!files.length){say('standaloneCertificateMessage','請先選擇證照檔案。');return;}
+    if(files.some(f=>!allowed.test(f.name))){say('standaloneCertificateMessage','僅支援 PDF 或圖片格式。');return;}
+    if(files.some(f=>f.size>10*1024*1024)){say('standaloneCertificateMessage','單一檔案不可超過 10MB。');return;}
+    say('standaloneCertificateMessage','正在上傳…');
+    const errors=[];
+    for(const file of files){
+      const safeName=file.name.replace(/[^\w.\-\u4e00-\u9fff]/g,'_');
+      const path=currentUser.id+'/'+crypto.randomUUID()+'_'+safeName;
+      const uploaded=await client.storage.from('certificate-archive-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+      if(uploaded.error){errors.push(file.name+'：'+uploaded.error.message);continue;}
+      const saved=await client.from('certificate_archive').insert({uploader_user_id:currentUser.id,uploader_employee_no:profile.employee_no,uploader_name:profile.full_name,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size,note:$('standaloneCertificateNote').value.trim()||null});
+      if(saved.error){errors.push(file.name+'：資料登錄失敗 '+saved.error.message);await client.storage.from('certificate-archive-files').remove([path]);}
+    }
+    $('standaloneCertificateForm').reset();
+    say('standaloneCertificateMessage',errors.length?'部分上傳失敗：'+errors.join('；'):'證照已上傳並歸檔。');
+    await loadCertificateArchive();
+  }
+  async function deleteStandaloneCertificate(id){
+    if(!confirm('確定刪除此筆獨立證照歸檔？'))return;
+    const row=standaloneCertificateRows.find(x=>x.id===id);
+    if(!row)return;
+    const removed=await client.storage.from('certificate-archive-files').remove([row.storage_path]);
+    if(removed.error){alert('檔案刪除失敗：'+removed.error.message);return;}
+    const deleted=await client.from('certificate_archive').delete().eq('id',id);
+    if(deleted.error){alert('資料刪除失敗：'+deleted.error.message);return;}
+    await loadCertificateArchive();
   }
 
   async function reviewGeneralApproval(id,decision){
@@ -684,6 +732,8 @@
   $('refreshGeneralApprovals').addEventListener('click',loadGeneralApprovals);
   $('refreshCertificateArchive').addEventListener('click',loadCertificateArchive);
   $('certificateArchiveSearch').addEventListener('input',renderCertificateArchive);
+  $('standaloneCertificateForm').addEventListener('submit',uploadStandaloneCertificates);
+  $('standaloneCertificateSearch').addEventListener('input',renderStandaloneCertificates);
 
   async function enterSession() {
     const {data:{user},error}=await client.auth.getUser();
