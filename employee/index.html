@@ -37,6 +37,7 @@
         <button class="nav-item" data-page="history">我的紀錄</button>
         <button class="nav-item" data-page="attendance">上下班打卡</button>
         <button class="nav-item hidden" data-page="approvals" id="approvalsNav">待簽核案件</button>
+        <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
       </nav>
       <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
@@ -101,6 +102,20 @@
         <div id="approvalList" class="panel"><p class="muted">載入中…</p></div>
       </section>
 
+      <section id="page-leaveRecords" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">COMPANY LEAVE RECORDS</p><h3>全公司請假紀錄</h3><p class="muted">管理者可查看所有員工及所有簽核狀態的請假申請。</p></div><button class="secondary" id="refreshAllLeaveRecords" type="button">重新查詢</button></div>
+        <div class="panel">
+          <div class="form-grid">
+            <label>開始日期<input id="leaveRecordFrom" type="date"></label>
+            <label>結束日期<input id="leaveRecordTo" type="date"></label>
+            <label>部門<select id="leaveRecordDepartment"><option value="">全部部門</option></select></label>
+            <label>簽核狀態<select id="leaveRecordStatus"><option value="">全部狀態</option><option value="pending_supervisor">待部門主管簽核</option><option value="pending_admin">待管理者確認</option><option value="approved">已核准</option><option value="rejected">未核准</option><option value="cancelled">已取消</option></select></label>
+            <label class="span-2">搜尋員工／員工編號／假別／事由<input id="leaveRecordSearch" type="search" placeholder="輸入關鍵字"></label>
+          </div>
+          <div class="section-heading"><span id="allLeaveRecordsCount" class="muted">載入中…</span><button class="secondary" id="clearLeaveRecordFilters" type="button">清除篩選</button></div>
+          <div id="allLeaveRecordsList"><p class="muted">載入中…</p></div>
+        </div>
+      </section>
       <section id="page-employees" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">EMPLOYEE ADMIN</p><h3>員工資料</h3><p class="muted">僅管理者可查看全體員工資料。</p></div></div>
         <div id="employeeList" class="panel"><p class="muted">載入中…</p></div>
