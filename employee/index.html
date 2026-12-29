@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-attendance-archive-3"></script>
+  <script defer src="./app.js?v=20261229-mobile-logout-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -52,7 +52,7 @@
     <section class="main-content">
       <header class="topbar">
         <div><p class="eyebrow">EMPLOYEE SELF SERVICE</p><h2 id="pageTitle">總覽</h2></div>
-        <div class="user-chip"><span class="avatar" id="userInitial">員</span><span id="userName">員工</span></div>
+        <div class="topbar-actions"><div class="user-chip"><span class="avatar" id="userInitial">員</span><span id="userName">員工</span></div><button type="button" id="mobileLogoutButton" class="mobile-logout">登出</button></div>
       </header>
 
       <section id="page-overview" class="page">
