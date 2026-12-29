@@ -14,9 +14,16 @@
   const say = (id, message, good=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=good?'#28724f':'';} };
   const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dateText = (s) => s ? new Date(s+'T00:00:00').toLocaleDateString('zh-TW') : '—';
+  const dateTimeText = (d,t) => `${dateText(d)}${t ? ' '+String(t).slice(0,5) : ''}`;
+  async function loadDelegateOptions() {
+    const {data,error}=await client.from('employee_profiles').select('user_id,employee_no,full_name,department').eq('is_active',true).order('department').order('employee_no');
+    if(error){$('delegateName').innerHTML='<option value="">無法載入代理人名單</option>';return;}
+    const people=(data||[]).filter(p=>p.user_id!==currentUser.id);
+    $('delegateName').innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}｜${esc(p.employee_no||'')}</option>`).join('');
+  }
   const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待經營管理層簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消',cancel_rejected:'取消未核准'}[s]||s);
   const statusClass = (s) => s==='approved'?'approved':s==='rejected'?'rejected':'pending';
-  const formatRequest = (r, actions='') => { const shownStatus=r.cancellation_status?.startsWith('pending_cancel_')?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):(r.cancellation_status==='cancelled'?'已取消':r.cancellation_status==='cancel_rejected'?'取消未核准':statusText(r.status)); const canCancel=!['rejected','cancelled'].includes(r.status)&&!['cancelled'].includes(r.cancellation_status)&&!String(r.cancellation_status||'').startsWith('pending_cancel_'); const cancelButton=canCancel?`<button class="danger" data-cancel="${r.id}">取消申請</button>`:''; return `<div class="request-row"><div><b>${esc(r.leave_type)}</b><div class="muted">${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status ${statusClass(r.status)}">${shownStatus}</span></div><div class="row-actions">${actions}${cancelButton}</div></div>`; };
+  const formatRequest = (r, actions='') => { const shownStatus=r.cancellation_status?.startsWith('pending_cancel_')?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):(r.cancellation_status==='cancelled'?'已取消':r.cancellation_status==='cancel_rejected'?'取消未核准':statusText(r.status)); const canCancel=!['rejected','cancelled'].includes(r.status)&&!['cancelled'].includes(r.cancellation_status)&&!String(r.cancellation_status||'').startsWith('pending_cancel_'); const cancelButton=canCancel?`<button class="danger" data-cancel="${r.id}">取消申請</button>`:''; return `<div class="request-row"><div><b>${esc(r.leave_type)}</b><div class="muted">${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status ${statusClass(r.status)}">${shownStatus}</span></div><div class="row-actions">${actions}${cancelButton}</div></div>`; };
 
   function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
   function showLogin() { $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
@@ -36,6 +43,7 @@
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
     if(error) throw new Error('尚未建立員工資料，請聯絡系統管理者。');
     profile=data;
+    await loadDelegateOptions();
     $('userName').textContent=profile.full_name;
     $('sideUser').textContent=profile.full_name+(profile.job_title?'｜'+profile.job_title:'')+'｜'+profile.department;
     $('welcomeName').textContent=profile.full_name;
@@ -83,7 +91,7 @@
       if(c==='pending_cancel_executive') return isExecutive;
       return normalStages.includes(r.status);
     });
-    $('approvalList').innerHTML=requestsCache.map(r=>{const cancelling=String(r.cancellation_status||'').startsWith('pending_cancel_');const label=cancelling?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):statusText(r.status);return `<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div><div class="muted">${esc(cancelling?'取消原因：'+(r.cancellation_reason||''):r.reason||'')}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${label}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`;}).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
+    $('approvalList').innerHTML=requestsCache.map(r=>{const cancelling=String(r.cancellation_status||'').startsWith('pending_cancel_');const label=cancelling?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):statusText(r.status);return `<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div><div class="muted">${esc(cancelling?'取消原因：'+(r.cancellation_reason||''):r.reason||'')}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${label}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`;}).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
     $('approvalList').querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>openReview(b.dataset.review)));
   }
 
@@ -391,8 +399,8 @@
   document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goto(b.dataset.goto)));
   $('leaveForm').addEventListener('submit',async e=>{
     e.preventDefault();say('applyMessage','送出中…');
-    const payload={user_id:currentUser.id,leave_type:$('leaveType').value,start_date:$('startDate').value,end_date:$('endDate').value,hours:Number($('leaveHours').value),reason:$('leaveReason').value.trim(),delegate_name:$('delegateName').value.trim()||null,department:profile.department};
-    if(payload.end_date<payload.start_date){say('applyMessage','結束日期不可早於開始日期。');return;}
+    const payload={user_id:currentUser.id,leave_type:$('leaveType').value,start_date:$('startDate').value,end_date:$('endDate').value,start_time:$('startTime').value,end_time:$('endTime').value,hours:Number($('leaveHours').value),reason:$('leaveReason').value.trim(),delegate_name:$('delegateName').value||null,department:profile.department};
+    if(payload.end_date<payload.start_date||(payload.end_date===payload.start_date&&payload.end_time<=payload.start_time)){say('applyMessage','結束日期與時間必須晚於開始日期與時間。');return;}
     if(payload.leave_type==='特休'){
       const {data:balance,error}=await client.rpc('get_my_leave_balance');
       if(error){say('applyMessage','無法確認特休餘額：'+error.message);return;}
