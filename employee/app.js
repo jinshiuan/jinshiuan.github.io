@@ -35,7 +35,7 @@
     document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
     $('page-'+page)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
-    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計',generalApprovals:'一般簽核申請'};
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計',generalApprovals:'一般簽核申請',certificateArchive:'證照歸檔'};
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
@@ -45,6 +45,7 @@
     if(page==='leaveBalance') loadLeaveBalanceStats();
     if(page==='overtime') loadOvertime();
     if(page==='generalApprovals') loadGeneralApprovals();
+    if(page==='certificateArchive') loadCertificateArchive();
   }
   async function loadProfile() {
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
@@ -60,6 +61,7 @@
     $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveBalanceNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveRecordsNav').classList.toggle('hidden',profile.role!=='admin');
+    $('certificateArchiveNav').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
   async function loadOverview() {
@@ -599,6 +601,35 @@
     win.document.write('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>一般簽核單 - '+esc(r.subject)+'</title><style>body{font-family:Arial,"Microsoft JhengHei",sans-serif;color:#222;margin:28px}h1{text-align:center;font-size:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #777;padding:8px;text-align:left;vertical-align:top}th{width:18%;background:#f3f3f3}.content{white-space:pre-wrap;min-height:80px}.muted{color:#555}@media print{body{margin:12mm}a{color:#000;text-decoration:none}}</style><h1>今絢企業股份有限公司<br>一般簽核申請單</h1><table><tr><th>簽呈單號</th><td>'+esc(r.document_no||'未編號')+'</td><th>申請日期</th><td>'+new Date(r.created_at).toLocaleDateString('zh-TW')+'</td><th>目前狀態</th><td>'+status+'</td></tr><tr><th>申請人</th><td>'+esc(r.applicant_name)+'</td><th>部門</th><td>'+esc(r.department)+'</td></tr><tr><th>申請類別</th><td>'+esc(r.category)+'</td><th>申請金額</th><td>'+(r.amount===null?'—':Number(r.amount).toLocaleString('zh-TW')+' 元')+'</td></tr><tr><th>申請主旨</th><td colspan="3">'+esc(r.subject)+'</td></tr><tr><th>詳細內容／申請原因</th><td colspan="3" class="content">'+esc(r.description)+'</td></tr></table><h3>附件清單</h3><ul>'+((fileLinks.length?fileLinks.join(''):'<li>無附件</li>'))+'</ul><h3>簽核歷程及意見</h3><table><thead><tr><th>日期時間</th><th>簽核人</th><th>動作</th><th>簽核意見／補充說明</th></tr></thead><tbody>'+logRows+'</tbody></table><p class="muted">列印時間：'+new Date().toLocaleString('zh-TW')+'</p><script>window.onload=()=>window.print();<\/script></html>');
     win.document.close();
   }
+
+  let certificateArchiveRows=[];
+  function renderCertificateArchive(){
+    const q=($('certificateArchiveSearch').value||'').trim().toLowerCase();
+    const rows=certificateArchiveRows.filter(x=>[x.file_name,x.document_no,x.applicant_name,x.department,x.subject].some(v=>String(v||'').toLowerCase().includes(q)));
+    $('certificateArchiveList').innerHTML='<p class="muted">共 '+rows.length+' 份證照</p>'+rows.map(x=>'<article class="request-row" style="display:block;margin-bottom:10px"><b>'+esc(x.file_name)+'</b><div class="muted">'+esc(x.document_no||'未編號')+'｜'+esc(x.applicant_name||'')+'｜'+esc(x.department||'')+'</div><div>'+esc(x.subject||'')+'｜上傳時間：'+new Date(x.created_at).toLocaleString('zh-TW')+'</div><div class="row-actions"><a target="_blank" rel="noopener" href="'+x.signed_url+'">開啟／下載證照</a></div></article>').join('')||'<p class="muted">目前沒有證照資料。</p>';
+  }
+  async function loadCertificateArchive(){
+    if(!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)))return;
+    $('certificateArchiveList').innerHTML='<p class="muted">證照資料載入中…</p>';
+    const {data,error}=await client.from('general_approval_attachments').select('id,request_id,file_name,storage_path,created_at').eq('file_category','certificate').order('created_at',{ascending:false});
+    if(error){$('certificateArchiveList').textContent='證照讀取失敗：'+error.message;return;}
+    const ids=[...new Set((data||[]).map(x=>x.request_id))];
+    let requests=[];
+    if(ids.length){
+      const result=await client.from('general_approvals').select('id,document_no,applicant_name,department,subject').in('id',ids);
+      if(result.error){$('certificateArchiveList').textContent='申請資料讀取失敗：'+result.error.message;return;}
+      requests=result.data||[];
+    }
+    const byId=new Map(requests.map(x=>[x.id,x]));
+    certificateArchiveRows=[];
+    for(const f of (data||[])){
+      const signed=await client.storage.from('general-approval-files').createSignedUrl(f.storage_path,3600);
+      if(signed.error)continue;
+      certificateArchiveRows.push({...f,...(byId.get(f.request_id)||{}),signed_url:signed.data.signedUrl});
+    }
+    renderCertificateArchive();
+  }
+
   async function reviewGeneralApproval(id,decision){
     const note=prompt(decision==='approved'?'請填寫簽核意見：':'請填寫退回原因及補充說明：');
     if(note===null)return;
@@ -618,9 +649,13 @@
     e.preventDefault();say('generalApprovalMessage','送出中…');
     const amount=$('generalApprovalAmount').value;
     const selected=[...$('generalApprovalFiles').files];
+    const certificates=[...$('generalApprovalCertificates').files];
     const allowed=/\.(pdf|jpe?g|png|webp|docx?|xlsx?|txt)$/i;
     if(selected.some(f=>!allowed.test(f.name))){say('generalApprovalMessage','附件格式不支援，請上傳 PDF、圖片、Word、Excel 或 TXT。');return;}
     if(selected.some(f=>f.size>10*1024*1024)){say('generalApprovalMessage','單一附件不可超過 10MB。');return;}
+    const certAllowed=/\.(pdf|jpe?g|png|webp)$/i;
+    if(certificates.some(f=>!certAllowed.test(f.name))){say('generalApprovalMessage','證照檔案僅支援 PDF 或圖片格式。');return;}
+    if(certificates.some(f=>f.size>10*1024*1024)){say('generalApprovalMessage','單一證照檔案不可超過 10MB。');return;}
     const documentNo=$('generalApprovalNo').value;
     if(!documentNo){say('generalApprovalMessage','請先選擇簽呈單號。');return;}
     const {data:newId,error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount),p_document_no:documentNo});
@@ -634,11 +669,21 @@
       const meta=await client.from('general_approval_attachments').insert({request_id:newId,uploader_user_id:currentUser.id,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size});
       if(meta.error)uploadErrors.push(file.name+'：附件資料登錄失敗 '+meta.error.message);
     }
+    for(const file of certificates){
+      const safeName=file.name.replace(/[^\\w.\\-\\u4e00-\\u9fff]/g,'_');
+      const path=newId+'/certificate_'+crypto.randomUUID()+'_'+safeName;
+      const uploaded=await client.storage.from('general-approval-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+      if(uploaded.error){uploadErrors.push(file.name+'：'+uploaded.error.message);continue;}
+      const meta=await client.from('general_approval_attachments').insert({request_id:newId,uploader_user_id:currentUser.id,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size,file_category:'certificate'});
+      if(meta.error)uploadErrors.push(file.name+'：證照資料登錄失敗 '+meta.error.message);
+    }
     $('generalApprovalForm').reset();
     say('generalApprovalMessage',uploadErrors.length?'申請已送出，但部分附件上傳失敗：'+uploadErrors.join('；'):'申請及附件已送出，進入部門主管簽核。',uploadErrors.length===0);
     await loadGeneralApprovals();
   });
   $('refreshGeneralApprovals').addEventListener('click',loadGeneralApprovals);
+  $('refreshCertificateArchive').addEventListener('click',loadCertificateArchive);
+  $('certificateArchiveSearch').addEventListener('input',renderCertificateArchive);
 
   async function enterSession() {
     const {data:{user},error}=await client.auth.getUser();
