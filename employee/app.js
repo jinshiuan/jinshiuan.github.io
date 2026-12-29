@@ -24,11 +24,12 @@
     document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
     $('page-'+page)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
-    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',employees:'員工管理'};
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理'};
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
     if(page==='approvals') loadApprovals();
+    if(page==='leaveRecords') loadAllLeaveRecords();
     if(page==='employees') loadEmployees();
   }
   async function loadProfile() {
@@ -42,6 +43,7 @@
     const canApprove=['department_manager','admin'].includes(profile.role);
     $('approvalsNav').classList.toggle('hidden',!canApprove);
     $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
+    $('leaveRecordsNav').classList.toggle('hidden',profile.role!=='admin');
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
   async function loadOverview() {
@@ -76,6 +78,44 @@
     $('approvalList').innerHTML=requestsCache.map(r=>`<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div><div class="muted">${esc(r.reason||'')}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${statusText(r.status)}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
     $('approvalList').querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>openReview(b.dataset.review)));
   }
+
+  let allLeaveRecordsCache = [];
+  async function loadAllLeaveRecords() {
+    if(profile.role!=='admin') { $('allLeaveRecordsList').textContent='僅管理者可查看全公司請假紀錄。'; return; }
+    $('allLeaveRecordsList').textContent='載入中…';
+    const {data,error}=await client.from('leave_requests')
+      .select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department,employee_no)')
+      .order('start_date',{ascending:false}).order('created_at',{ascending:false});
+    if(error){$('allLeaveRecordsList').textContent='讀取失敗：'+error.message;return;}
+    allLeaveRecordsCache=data||[];
+    const departments=[...new Set(allLeaveRecordsCache.map(r=>r.employee_profiles?.department||r.department).filter(Boolean))].sort();
+    const dept=$('leaveRecordDepartment');
+    const previous=dept.value;
+    dept.innerHTML='<option value="">全部部門</option>'+departments.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('');
+    if(departments.includes(previous)) dept.value=previous;
+    renderAllLeaveRecords();
+  }
+  function renderAllLeaveRecords() {
+    const from=$('leaveRecordFrom').value, to=$('leaveRecordTo').value;
+    const department=$('leaveRecordDepartment').value, status=$('leaveRecordStatus').value;
+    const keyword=$('leaveRecordSearch').value.trim().toLowerCase();
+    const rows=allLeaveRecordsCache.filter(r=>{
+      const p=r.employee_profiles||{};
+      const name=p.full_name||'', no=p.employee_no||r.employee_no||'', dept=p.department||r.department||'';
+      if(from && r.start_date<from) return false;
+      if(to && r.start_date>to) return false;
+      if(department && dept!==department) return false;
+      if(status && r.status!==status) return false;
+      if(keyword && ![name,no,dept,r.leave_type,r.reason].some(v=>String(v||'').toLowerCase().includes(keyword))) return false;
+      return true;
+    });
+    $('allLeaveRecordsCount').textContent='共 '+rows.length+' 筆（全部 '+allLeaveRecordsCache.length+' 筆）';
+    $('allLeaveRecordsList').innerHTML=rows.map(r=>{
+      const p=r.employee_profiles||{};
+      return '<div class="request-row"><div><b>'+esc(p.full_name||'員工')+'（'+esc(p.employee_no||r.employee_no||'')+'）</b><div class="muted">'+esc(p.department||r.department||'')+'｜'+esc(r.leave_type)+'</div><div class="muted">'+dateText(r.start_date)+' ～ '+dateText(r.end_date)+'</div></div><div>'+esc(r.hours)+' 小時</div><div><span class="status '+statusClass(r.status)+'">'+statusText(r.status)+'</span><div class="muted">'+esc(r.reason||'')+'</div></div><div class="muted">申請：'+(r.created_at?new Date(r.created_at).toLocaleDateString('zh-TW'):'—')+'</div></div>';
+    }).join('')||'<p class="muted">沒有符合條件的請假紀錄。</p>';
+  }
+
   async function loadEmployees() {
     const {data,error}=await client.from('employee_profiles')
       .select('user_id,employee_no,full_name,job_title,department,hire_date,role,is_active')
