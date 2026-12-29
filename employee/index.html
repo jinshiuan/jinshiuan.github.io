@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-login-fix-5"></script>
+  <script defer src="./app.js?v=20261229-leave-balance-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -39,6 +39,7 @@
         <button class="nav-item hidden" data-page="approvals" id="approvalsNav">待簽核案件</button>
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
+        <button class="nav-item hidden" data-page="leaveBalance" id="leaveBalanceNav">特休統計</button>
       </nav>
       <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
     </aside>
@@ -121,6 +122,14 @@
       <section id="page-employees" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">EMPLOYEE ADMIN</p><h3>員工資料</h3><p class="muted">僅管理者可查看全體員工資料。</p></div></div>
         <div id="employeeList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+      <section id="page-leaveBalance" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">ANNUAL LEAVE BALANCE</p><h3>全體員工特休剩餘時數</h3><p class="muted">依每位員工的特休異動紀錄計算目前餘額。</p></div></div>
+        <div class="stat-grid">
+          <article class="stat-card"><span>在職員工人數</span><strong id="leaveBalanceCount">—</strong></article>
+          <article class="stat-card"><span>在職員工特休剩餘總時數</span><strong id="leaveBalanceTotal">—</strong><small>小時</small></article>
+        </div>
+        <div id="leaveBalanceList" class="panel"><p class="muted">載入中…</p></div>
       </section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
     </section>
