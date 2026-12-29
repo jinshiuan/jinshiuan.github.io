@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-leave-excel-1"></script>
+  <script defer src="./app.js?v=20261229-attendance-month-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -90,12 +90,12 @@
           <div><span class="muted">今日日期</span><h2 id="attendanceToday">—</h2><p id="attendanceStatus" class="muted">載入打卡狀態中…</p></div>
           <div class="attendance-actions"><button class="primary" id="clockInButton" disabled>上班打卡</button><button class="secondary" id="clockOutButton" disabled>下班打卡</button></div>
         </div>
-        <div class="section-heading"><div><p class="eyebrow">MY ATTENDANCE</p><h3>我的打卡紀錄</h3></div></div>
+        <div class="section-heading"><div><p class="eyebrow">MY ATTENDANCE</p><h3>我的打卡紀錄</h3><p class="muted">可依月份查詢個人及部門／全公司打卡紀錄。</p></div><label>查詢月份<input id="attendanceMonthFilter" type="month"></label></div>
         <div id="myAttendanceList" class="panel"><p class="muted">載入中…</p></div>
         <section id="attendanceAdminSection" class="hidden">
           <div class="section-heading"><div><p class="eyebrow">TEAM ATTENDANCE</p><h3>部門／全公司打卡紀錄</h3><p class="muted">主管僅查看所屬部門；管理者可查看全體。</p></div></div>
           <div class="panel">
-            <div class="attendance-filter"><label>查詢日期<input id="attendanceDateFilter" type="date"></label><button class="secondary" id="attendanceRefreshButton">重新查詢</button></div>
+            <div class="attendance-filter"><span class="muted">顯示所選月份的完整打卡紀錄</span><button class="secondary" id="attendanceRefreshButton">重新查詢</button></div>
             <div id="attendanceTeamList"><p class="muted">載入中…</p></div>
           </div>
         </section>
