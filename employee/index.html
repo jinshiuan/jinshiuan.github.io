@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-cancellation-1"></script>
+  <script defer src="./app.js?v=20261229-time-delegate-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -68,9 +68,11 @@
           <label>假別<select id="leaveType" required><option value="特休">特休</option><option value="事假">事假</option><option value="病假">病假</option><option value="補休">補休</option><option value="公假">公假</option><option value="其他">其他</option></select></label>
           <label>請假時數<input id="leaveHours" type="number" min="0.5" step="0.5" placeholder="例如：8" required></label>
           <label>開始日期<input id="startDate" type="date" required></label>
+          <label>開始時間<input id="startTime" type="time" required></label>
           <label>結束日期<input id="endDate" type="date" required></label>
+          <label>結束時間<input id="endTime" type="time" required></label>
           <label class="span-2">請假事由<textarea id="leaveReason" rows="3" required placeholder="請簡要填寫請假原因"></textarea></label>
-          <label class="span-2">職務代理人（選填）<input id="delegateName" placeholder="代理人姓名"></label>
+          <label class="span-2">職務代理人（選填）<select id="delegateName"><option value="">載入代理人名單中…</option></select></label>
           <div class="span-2 form-actions"><p id="applyMessage" class="message"></p><button class="primary" type="submit">送出申請</button></div>
         </form>
       </section>
