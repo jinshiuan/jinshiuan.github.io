@@ -7,8 +7,9 @@
   <title>今絢企業｜線上請假系統</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-leave-balance-2"></script>
+  <script defer src="./app.js?v=20261229-leave-excel-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -115,7 +116,7 @@
             <label>簽核狀態<select id="leaveRecordStatus"><option value="">全部狀態</option><option value="pending_supervisor">待部門主管簽核</option><option value="pending_admin">待管理者確認</option><option value="pending_executive">待經營管理層簽核</option><option value="approved">已核准</option><option value="rejected">未核准</option><option value="cancelled">已取消</option></select></label>
             <label class="span-2">搜尋員工／員工編號／假別／事由<input id="leaveRecordSearch" type="search" placeholder="輸入關鍵字"></label>
           </div>
-          <div class="section-heading"><span id="allLeaveRecordsCount" class="muted">載入中…</span><button class="secondary" id="clearLeaveRecordFilters" type="button">清除篩選</button></div>
+          <div class="section-heading"><span id="allLeaveRecordsCount" class="muted">載入中…</span><div class="row-actions"><button class="secondary" id="clearLeaveRecordFilters" type="button">清除篩選</button><button class="primary" id="exportLeaveRecordsExcel" type="button">匯出 Excel 報表</button></div></div>
           <div id="allLeaveRecordsList"><p class="muted">載入中…</p></div>
         </div>
       </section>
