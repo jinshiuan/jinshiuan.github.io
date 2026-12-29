@@ -507,11 +507,19 @@
 
   let generalApprovalCache=[];
   const generalStageLabel={supervisor:'部門主管簽核',admin:'管理者簽核',executive:'經營管理簽核',applicant:'待申請人補充',completed:'已結案'};
+  function isGeneralSupervisor(r){return (profile.role==='department_manager'&&profile.department===r.department)||(profile.role==='admin'&&r.department==='業務部'&&!['JIN201001','JIN210823'].includes(profile.employee_no));}
   function canReviewGeneral(r){
     if(r.status!=='pending') return false;
-    if(r.current_stage==='supervisor') return (profile.role==='department_manager'&&profile.department===r.department)||(profile.role==='admin'&&r.department==='業務部'&&!['JIN201001','JIN210823'].includes(profile.employee_no));
+    if(r.current_stage==='supervisor') return isGeneralSupervisor(r);
     if(r.current_stage==='admin') return profile.role==='admin'&&!['JIN201001','JIN210823'].includes(profile.employee_no);
     if(r.current_stage==='executive') return ['JIN201001','JIN210823'].includes(profile.employee_no);
+    return false;
+  }
+  function canResubmitGeneral(r){
+    if(r.status!=='returned') return false;
+    if(r.current_stage==='applicant') return r.applicant_user_id===currentUser.id;
+    if(r.current_stage==='supervisor') return isGeneralSupervisor(r);
+    if(r.current_stage==='admin') return profile.role==='admin'&&!['JIN201001','JIN210823'].includes(profile.employee_no);
     return false;
   }
   async function loadGeneralApprovals(){
@@ -523,12 +531,12 @@
     if(error){$('generalApprovalList').textContent='讀取失敗：'+error.message;return;}
     generalApprovalCache=data||[];
     const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id);
-    const inbox=generalApprovalCache.filter(canReviewGeneral);
+    const inbox=generalApprovalCache.filter(r=>canReviewGeneral(r)||canResubmitGeneral(r));
     const renderCard=r=>{
       const stage=generalStageLabel[r.current_stage]||r.current_stage;
       const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
       const buttons=canReviewGeneral(r)?'<div class="row-actions"><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回上一關</button></div>':'';
-      const resubmit=r.applicant_user_id===currentUser.id&&r.status==='returned'&&r.current_stage==='applicant'?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
+      const resubmit=canResubmitGeneral(r)?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
       return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
     };
     $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>');
@@ -554,7 +562,7 @@
     if(!desc){alert('請補充申請內容後再重新送出。');return;}
     const {error}=await client.rpc('resubmit_general_approval',{p_request_id:id,p_description:desc});
     if(error){alert('重新送簽失敗：'+error.message);return;}
-    await loadGeneralApprovals();alert('已重新送簽。');
+    await loadGeneralApprovals();alert('已補充並送往下一簽核階段。');
   }
   $('generalApprovalForm').addEventListener('submit',async e=>{
     e.preventDefault();say('generalApprovalMessage','送出中…');
