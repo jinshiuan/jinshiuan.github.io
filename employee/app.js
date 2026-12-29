@@ -11,6 +11,8 @@
   let reviewStage = null;
   let employeeCache = [];
   let includeInactiveLeaveBalances = false;
+  let attendanceArchiveCache = null;
+  let attendanceArchiveConfirmed = false;
 
   const say = (id, message, good=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=good?'#28724f':'';} };
   const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -35,7 +37,7 @@
     document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
     $('page-'+page)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
-    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計',generalApprovals:'一般簽核申請',certificateArchive:'證照歸檔'};
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計',generalApprovals:'一般簽核申請',certificateArchive:'證照歸檔',attendanceArchive:'出勤歸檔管理'};
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
@@ -46,6 +48,7 @@
     if(page==='overtime') loadOvertime();
     if(page==='generalApprovals') loadGeneralApprovals();
     if(page==='certificateArchive') loadCertificateArchive();
+    if(page==='attendanceArchive') loadAttendanceArchive();
   }
   async function loadProfile() {
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
@@ -61,6 +64,7 @@
     $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveBalanceNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveRecordsNav').classList.toggle('hidden',profile.role!=='admin');
+    $('attendanceArchiveNav').classList.toggle('hidden',profile.role!=='admin');
     $('certificateArchiveNav').classList.remove('hidden');
     $('certificateArchiveManagement').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
     if(profile.must_change_password) $('passwordDialog').showModal();
@@ -347,6 +351,30 @@
       return `<div class="attendance-row"><div><b>${esc(person.full_name||r.employee_no)}</b><small>${esc(r.employee_no)}｜${esc(r.department)}</small></div><div><span class="muted">上班</span><b>${taipeiDateTime(r.check_in_at)}</b></div><div><span class="muted">下班</span><b>${taipeiDateTime(r.check_out_at)}</b></div><div><span class="status ${r.check_out_at?'approved':'pending'}">${r.check_out_at?'已完成':'未下班'}</span></div></div>`;
     }).join('')||'<p class="muted">該日期尚無打卡紀錄。</p>';
   }
+  function previousTaipeiMonth(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+  function archiveMonthRange(month){const a=month.split('-').map(Number);return {start:month+'-01',end:new Date(Date.UTC(a[0],a[1],1)).toISOString().slice(0,10)};}
+  function archiveTaipeiTime(v){return v?new Date(v).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'';}
+  async function loadAttendanceArchive(){
+    if(profile?.role!=='admin'){goto('overview');return;}
+    if(!$('attendanceArchiveMonth').value)$('attendanceArchiveMonth').value=previousTaipeiMonth();
+    const month=$('attendanceArchiveMonth').value,range=archiveMonthRange(month);
+    const nowMonth=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).format(new Date());
+    if(month>=nowMonth){say('attendanceArchiveMessage','只能歸檔已結束的月份，請選擇上個月或更早月份。');$('downloadAttendanceArchive').disabled=true;return;}
+    $('downloadAttendanceArchive').disabled=true;$('confirmAttendanceArchive').disabled=true;say('attendanceArchiveMessage','正在整理全體員工出勤資料…');
+    const [pr,lr]=await Promise.all([client.from('employee_profiles').select('user_id,employee_no,full_name,department,is_active').eq('is_active',true).order('department').order('employee_no'),client.from('attendance_archive_logs').select('*').order('archive_month',{ascending:false})]);
+    if(pr.error||lr.error){say('attendanceArchiveMessage','讀取歸檔資料失敗：'+(pr.error||lr.error).message);return;}
+    const records=[];for(let offset=0;;offset+=1000){const r=await client.from('attendance_records').select('*').gte('work_date',range.start).lt('work_date',range.end).order('work_date').order('employee_no').range(offset,offset+999);if(r.error){say('attendanceArchiveMessage','讀取打卡紀錄失敗：'+r.error.message);return;}records.push(...(r.data||[]));if(!r.data||r.data.length<1000)break;}
+    const people=pr.data||[],byId=Object.fromEntries(people.map(p=>[p.user_id,p]));
+    const rows=records.map(r=>{const p=byId[r.user_id]||{},a=[];if(!r.check_in_at)a.push('缺少上班打卡');if(!r.check_out_at)a.push('缺少下班打卡');return {'員工編號':r.employee_no||p.employee_no||'','員工姓名':p.full_name||'','部門':r.department||p.department||'','出勤日期':r.work_date||'','上班打卡時間':archiveTaipeiTime(r.check_in_at),'下班打卡時間':archiveTaipeiTime(r.check_out_at),'上班GPS緯度':r.check_in_latitude??'','上班GPS經度':r.check_in_longitude??'','上班定位精度(公尺)':r.check_in_accuracy??'','上班距公司距離(公尺)':r.check_in_distance_m??'','下班GPS緯度':r.check_out_latitude??'','下班GPS經度':r.check_out_longitude??'','下班定位精度(公尺)':r.check_out_accuracy??'','下班距公司距離(公尺)':r.check_out_distance_m??'','異常提示':a.join('；')};});
+    const sm=new Map(people.map(p=>[p.employee_no,{'員工編號':p.employee_no,'員工姓名':p.full_name,'部門':p.department,'出勤紀錄天數':0,'缺少上班打卡':0,'缺少下班打卡':0,'完整打卡天數':0}]));
+    records.forEach(r=>{const p=byId[r.user_id],s=p&&sm.get(p.employee_no);if(!s)return;s['出勤紀錄天數']++;if(!r.check_in_at)s['缺少上班打卡']++;if(!r.check_out_at)s['缺少下班打卡']++;if(r.check_in_at&&r.check_out_at)s['完整打卡天數']++;});
+    const done=(lr.data||[]).find(x=>String(x.archive_month).slice(0,7)===month);attendanceArchiveCache={month,rows,summary:[...sm.values()],people,done};attendanceArchiveConfirmed=false;
+    $('attendanceArchiveRows').textContent=String(rows.length);$('attendanceArchiveEmployees').textContent=String(people.length);$('attendanceArchiveAnomalies').textContent=String(rows.filter(x=>x['異常提示']).length);$('attendanceArchiveStatus').value=done?'已確認歸檔｜'+archiveTaipeiTime(done.confirmed_at):'尚未確認歸檔';$('downloadAttendanceArchive').disabled=false;
+    $('confirmAttendanceArchive').disabled=true;say('attendanceArchiveMessage',done?'此月份已有歸檔確認紀錄；仍可重新下載備份。':'資料整理完成。請下載 Excel 並確認已存入指定硬碟及資料夾。',true);
+    $('attendanceArchiveHistory').innerHTML=(lr.data||[]).map(x=>'<div class="request-row"><div><b>'+esc(String(x.archive_month).slice(0,7))+'</b><small>'+esc(x.file_name)+'</small></div><div>'+Number(x.row_count)+' 筆紀錄</div><div>'+esc(x.confirmed_employee_no)+'</div><div><span class="status approved">已確認</span></div></div>').join('')||'<p class="muted">尚無已確認的歸檔月份。</p>';
+  }
+  function downloadAttendanceArchive(){if(!attendanceArchiveCache||!window.XLSX){say('attendanceArchiveMessage','Excel 模組尚未載入或資料尚未整理完成。');return;}const c=attendanceArchiveCache,[y,m]=c.month.split('-'),name=y+'年'+m+'月全體員工出勤紀錄.xlsx',wb=XLSX.utils.book_new(),d=XLSX.utils.json_to_sheet(c.rows),s=XLSX.utils.json_to_sheet(c.summary);d['!cols']=[{wch:14},{wch:12},{wch:14},{wch:14},{wch:22},{wch:22},{wch:15},{wch:15},{wch:18},{wch:20},{wch:15},{wch:15},{wch:18},{wch:20},{wch:24}];XLSX.utils.book_append_sheet(wb,d,'每日打卡明細');XLSX.utils.book_append_sheet(wb,s,'員工月統計');XLSX.writeFile(wb,name);attendanceArchiveConfirmed=true;$('confirmAttendanceArchive').disabled=!!c.done;say('attendanceArchiveMessage','已產生 Excel 下載。請確認檔案確實儲存到指定硬碟及資料夾後，再按「我已儲存檔案，確認完成歸檔」。',true);}
+  async function confirmAttendanceArchive(){if(!attendanceArchiveCache||!attendanceArchiveConfirmed){say('attendanceArchiveMessage','請先下載 Excel，並確認檔案已儲存完成。');return;}if(attendanceArchiveCache.done){say('attendanceArchiveMessage','此月份已經確認歸檔，不需重複登記。',true);return;}if(!confirm('請再次確認 Excel 檔案已儲存至指定硬碟及資料夾。確認後將登記本月份已完成歸檔。'))return;const c=attendanceArchiveCache,[y,m]=c.month.split('-'),name=y+'年'+m+'月全體員工出勤紀錄.xlsx',r=await client.from('attendance_archive_logs').insert({archive_month:c.month+'-01',file_name:name,row_count:c.rows.length,employee_count:c.people.length,confirmed_by:currentUser.id,confirmed_employee_no:profile.employee_no});if(r.error){say('attendanceArchiveMessage','歸檔確認登記失敗：'+r.error.message);return;}say('attendanceArchiveMessage','已完成本月份歸檔確認。系統只記錄確認資訊，不會刪除原始打卡資料。',true);await loadAttendanceArchive();}
   function getPunchLocation() {
     return new Promise((resolve,reject)=>{
       if(!navigator.geolocation){reject(new Error('此裝置或瀏覽器不支援 GPS 定位，無法打卡。'));return;}
@@ -765,6 +793,10 @@
   $('certificateArchiveSearch').addEventListener('input',renderCertificateArchive);
   $('standaloneCertificateForm').addEventListener('submit',uploadStandaloneCertificates);
   $('standaloneCertificateSearch').addEventListener('input',renderStandaloneCertificates);
+  $('refreshAttendanceArchive').addEventListener('click',loadAttendanceArchive);
+  $('attendanceArchiveMonth').addEventListener('change',loadAttendanceArchive);
+  $('downloadAttendanceArchive').addEventListener('click',downloadAttendanceArchive);
+  $('confirmAttendanceArchive').addEventListener('click',confirmAttendanceArchive);
 
   async function enterSession() {
     const {data:{user},error}=await client.auth.getUser();
