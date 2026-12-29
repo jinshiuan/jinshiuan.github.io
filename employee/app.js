@@ -35,7 +35,7 @@
     document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
     $('page-'+page)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
-    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計'};
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計',generalApprovals:'一般簽核申請'};
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
@@ -44,6 +44,7 @@
     if(page==='employees') loadEmployees();
     if(page==='leaveBalance') loadLeaveBalanceStats();
     if(page==='overtime') loadOvertime();
+    if(page==='generalApprovals') loadGeneralApprovals();
   }
   async function loadProfile() {
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
@@ -503,6 +504,67 @@
     await loadApprovals();
     await loadOverview();
   }
+
+  let generalApprovalCache=[];
+  const generalStageLabel={supervisor:'部門主管簽核',admin:'管理者簽核',executive:'經營管理簽核',applicant:'待申請人補充',completed:'已結案'};
+  function canReviewGeneral(r){
+    if(r.status!=='pending') return false;
+    if(r.current_stage==='supervisor') return (profile.role==='department_manager'&&profile.department===r.department)||(profile.role==='admin'&&r.department==='業務部'&&!['JIN201001','JIN210823'].includes(profile.employee_no));
+    if(r.current_stage==='admin') return profile.role==='admin'&&!['JIN201001','JIN210823'].includes(profile.employee_no);
+    if(r.current_stage==='executive') return ['JIN201001','JIN210823'].includes(profile.employee_no);
+    return false;
+  }
+  async function loadGeneralApprovals(){
+    $('generalApprovalDate').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+    $('generalApprovalApplicant').value=profile.full_name;
+    $('generalApprovalDepartment').value=profile.department;
+    $('generalApprovalList').innerHTML='<p class="muted">資料載入中…</p>';
+    const {data,error}=await client.from('general_approvals').select('*').order('created_at',{ascending:false});
+    if(error){$('generalApprovalList').textContent='讀取失敗：'+error.message;return;}
+    generalApprovalCache=data||[];
+    const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id);
+    const inbox=generalApprovalCache.filter(canReviewGeneral);
+    const renderCard=r=>{
+      const stage=generalStageLabel[r.current_stage]||r.current_stage;
+      const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
+      const buttons=canReviewGeneral(r)?'<div class="row-actions"><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回上一關</button></div>':'';
+      const resubmit=r.applicant_user_id===currentUser.id&&r.status==='returned'&&r.current_stage==='applicant'?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
+      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
+    };
+    $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>');
+    $('generalApprovalList').querySelectorAll('[data-general-approve]').forEach(b=>b.addEventListener('click',()=>reviewGeneralApproval(b.dataset.generalApprove,'approved')));
+    $('generalApprovalList').querySelectorAll('[data-general-return]').forEach(b=>b.addEventListener('click',()=>reviewGeneralApproval(b.dataset.generalReturn,'returned')));
+    $('generalApprovalList').querySelectorAll('[data-general-resubmit]').forEach(b=>b.addEventListener('click',()=>resubmitGeneralApproval(b.dataset.generalResubmit)));
+    $('generalApprovalList').querySelectorAll('[data-general-logs]').forEach(async el=>{
+      const {data,error}=await client.from('general_approval_logs').select('*').eq('request_id',el.dataset.generalLogs).order('created_at');
+      el.textContent=error?'歷程讀取失敗：'+error.message:(data||[]).map(x=>new Date(x.created_at).toLocaleString('zh-TW')+'｜'+x.actor_name+'｜'+({submitted:'提出申請',approved:'同意',returned:'退回',resubmitted:'重新送簽'}[x.action]||x.action)+'｜'+(x.note||'')).join('\n')||'尚無歷程';
+      el.style.whiteSpace='pre-wrap';
+    });
+  }
+  async function reviewGeneralApproval(id,decision){
+    const note=prompt(decision==='approved'?'請填寫簽核意見：':'請填寫退回原因及補充說明：');
+    if(note===null)return;
+    if(!note.trim()){alert('請填寫簽核意見／退回原因。');return;}
+    const {error}=await client.rpc('review_general_approval',{p_request_id:id,p_decision:decision,p_note:note.trim()});
+    if(error){alert('簽核處理失敗：'+error.message);return;}
+    await loadGeneralApprovals();alert(decision==='approved'?'已完成本階段簽核。':'已退回上一階段，並保留退回說明。');
+  }
+  async function resubmitGeneralApproval(id){
+    const desc=$('general-resubmit-'+id).value.trim();
+    if(!desc){alert('請補充申請內容後再重新送出。');return;}
+    const {error}=await client.rpc('resubmit_general_approval',{p_request_id:id,p_description:desc});
+    if(error){alert('重新送簽失敗：'+error.message);return;}
+    await loadGeneralApprovals();alert('已重新送簽。');
+  }
+  $('generalApprovalForm').addEventListener('submit',async e=>{
+    e.preventDefault();say('generalApprovalMessage','送出中…');
+    const amount=$('generalApprovalAmount').value;
+    const {error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount)});
+    if(error){say('generalApprovalMessage','送出失敗：'+error.message);return;}
+    $('generalApprovalForm').reset();say('generalApprovalMessage','申請已送出，進入部門主管簽核。',true);await loadGeneralApprovals();
+  });
+  $('refreshGeneralApprovals').addEventListener('click',loadGeneralApprovals);
+
   async function enterSession() {
     const {data:{user},error}=await client.auth.getUser();
     if(error||!user){showLogin();return;}
