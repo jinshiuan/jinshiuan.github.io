@@ -358,6 +358,15 @@
   });
   $('logoutButton').addEventListener('click',()=>client.auth.signOut());
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)goto(b.dataset.page);});
+  ['leaveRecordFrom','leaveRecordTo','leaveRecordDepartment','leaveRecordStatus','leaveRecordSearch'].forEach(id=>{
+    $(id).addEventListener('input',renderAllLeaveRecords);
+    $(id).addEventListener('change',renderAllLeaveRecords);
+  });
+  $('refreshAllLeaveRecords').addEventListener('click',loadAllLeaveRecords);
+  $('clearLeaveRecordFilters').addEventListener('click',()=>{
+    ['leaveRecordFrom','leaveRecordTo','leaveRecordDepartment','leaveRecordStatus','leaveRecordSearch'].forEach(id=>$(id).value='');
+    renderAllLeaveRecords();
+  });
   document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goto(b.dataset.goto)));
   $('leaveForm').addEventListener('submit',async e=>{
     e.preventDefault();say('applyMessage','送出中…');
