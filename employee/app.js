@@ -117,11 +117,11 @@
     if(departments.includes(previous)) dept.value=previous;
     renderAllLeaveRecords();
   }
-  function renderAllLeaveRecords() {
+  function getFilteredLeaveRecords() {
     const from=$('leaveRecordFrom').value, to=$('leaveRecordTo').value;
     const department=$('leaveRecordDepartment').value, status=$('leaveRecordStatus').value;
     const keyword=$('leaveRecordSearch').value.trim().toLowerCase();
-    const rows=allLeaveRecordsCache.filter(r=>{
+    return allLeaveRecordsCache.filter(r=>{
       const p=r.employee_profiles||{};
       const name=p.full_name||'', no=p.employee_no||r.employee_no||'', dept=p.department||r.department||'';
       if(from && r.start_date<from) return false;
@@ -131,6 +131,52 @@
       if(keyword && ![name,no,dept,r.leave_type,r.reason].some(v=>String(v||'').toLowerCase().includes(keyword))) return false;
       return true;
     });
+  }
+  function exportLeaveRecordsExcel() {
+    if(profile?.role!=='admin'){alert('僅管理者可匯出全公司請假報表。');return;}
+    if(!window.XLSX){alert('Excel 元件尚未載入，請重新整理後再試。');return;}
+    const rows=getFilteredLeaveRecords();
+    const statusLabel=r=>{
+      if(String(r.cancellation_status||'').startsWith('pending_cancel_')) return ({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]||r.cancellation_status);
+      if(r.cancellation_status==='cancelled') return '已取消';
+      if(r.cancellation_status==='cancel_rejected') return '取消未核准';
+      return statusText(r.status);
+    };
+    const data=rows.map(r=>{
+      const p=r.employee_profiles||{};
+      return {
+        '員工編號':p.employee_no||r.employee_no||'',
+        '員工姓名':p.full_name||'',
+        '部門':p.department||r.department||'',
+        '假別':r.leave_type||'',
+        '開始日期':r.start_date||'',
+        '開始時間':r.start_time||'',
+        '結束日期':r.end_date||'',
+        '結束時間':r.end_time||'',
+        '請假時數':Number(r.hours||0),
+        '請假事由':r.reason||'',
+        '職務代理人':r.delegate_name||'',
+        '簽核狀態':statusLabel(r),
+        '主管簽核日期':r.supervisor_reviewed_at||'',
+        '管理者簽核日期':r.admin_reviewed_at||'',
+        '經營管理層簽核日期':r.executive_reviewed_at||'',
+        '申請日期':r.created_at?new Date(r.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'',
+        '取消申請原因':r.cancellation_reason||''
+      };
+    });
+    const ws=XLSX.utils.json_to_sheet(data);
+    ws['!cols']=[{wch:16},{wch:14},{wch:16},{wch:12},{wch:13},{wch:11},{wch:13},{wch:11},{wch:12},{wch:32},{wch:18},{wch:22},{wch:22},{wch:22},{wch:24},{wch:22},{wch:30}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'請假紀錄');
+    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+    XLSX.writeFile(wb,'今絢企業_請假報表_'+today+'.xlsx');
+  }
+
+  function renderAllLeaveRecords() {
+    const from=$('leaveRecordFrom').value, to=$('leaveRecordTo').value;
+    const department=$('leaveRecordDepartment').value, status=$('leaveRecordStatus').value;
+    const keyword=$('leaveRecordSearch').value.trim().toLowerCase();
+    const rows=getFilteredLeaveRecords();
     $('allLeaveRecordsCount').textContent='共 '+rows.length+' 筆（全部 '+allLeaveRecordsCache.length+' 筆）';
     $('allLeaveRecordsList').innerHTML=rows.map(r=>{
       const p=r.employee_profiles||{};
@@ -429,6 +475,7 @@
     $(id).addEventListener('change',renderAllLeaveRecords);
   });
   $('refreshAllLeaveRecords').addEventListener('click',loadAllLeaveRecords);
+  $('exportLeaveRecordsExcel').addEventListener('click',exportLeaveRecordsExcel);
   $('clearLeaveRecordFilters').addEventListener('click',()=>{
     ['leaveRecordFrom','leaveRecordTo','leaveRecordDepartment','leaveRecordStatus','leaveRecordSearch'].forEach(id=>$(id).value='');
     renderAllLeaveRecords();
