@@ -255,7 +255,7 @@
     $('attendanceMonthFilter').value=$('attendanceMonthFilter').value||today.slice(0,7);
     const month=$('attendanceMonthFilter').value;
     const monthStart=month+'-01';
-    const monthEnd=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+    const monthEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);
     const {data:mine,error:mineError}=await client.from('attendance_records').select('*').eq('user_id',currentUser.id).gte('work_date',monthStart).lt('work_date',monthEnd).order('work_date',{ascending:false});
     if(mineError){$('myAttendanceList').textContent='讀取失敗：'+mineError.message;return;}
     const todayRecord=(mine||[]).find(r=>r.work_date===today);
@@ -270,7 +270,7 @@
   async function loadTeamAttendance() {
     const month=$('attendanceMonthFilter').value||taipeiDate().slice(0,7);
     const monthStart=month+'-01';
-    const monthEnd=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+    const monthEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);
     let query=client.from('attendance_records').select('*').gte('work_date',monthStart).lt('work_date',monthEnd).order('work_date',{ascending:false}).order('department').order('employee_no');
     if(profile.role==='department_manager') query=query.eq('department',profile.department);
     const [{data:records,error},{data:people, error:peopleError}]=await Promise.all([
