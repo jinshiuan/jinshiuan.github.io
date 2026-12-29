@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-general-approval-4"></script>
+  <script defer src="./app.js?v=20261229-certificate-archive-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -43,6 +43,7 @@
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
         <button class="nav-item hidden" data-page="leaveBalance" id="leaveBalanceNav">特休統計</button>
+        <button class="nav-item hidden" data-page="certificateArchive" id="certificateArchiveNav">證照歸檔</button>
       </nav>
       <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
     </aside>
@@ -170,11 +171,13 @@
           <label class="span-2">詳細內容／申請原因<textarea id="generalApprovalDescription" rows="4" required></textarea></label>
           <label>申請金額（無金額可留空）<input id="generalApprovalAmount" type="number" min="0" step="0.01" placeholder="選填"></label>
           <label class="span-2">附件上傳（PDF、圖片、Word、Excel；每個檔案上限 10MB）<input id="generalApprovalFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"></label>
+          <label class="span-2">證照類上傳（獨立歸檔；PDF、圖片；每個檔案上限 10MB）<input id="generalApprovalCertificates" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
           <div class="span-2 form-actions"><button class="primary" type="submit" id="submitGeneralApproval">送出簽核</button><span id="generalApprovalMessage" class="message"></span></div>
         </form></div>
         <div class="section-heading"><div><p class="eyebrow">REQUESTS & APPROVALS</p><h3>我的申請／待我簽核</h3></div></div>
         <div id="generalApprovalList" class="panel"><p class="muted">載入中…</p></div>
       </section>
+      <section id="page-certificateArchive" class="page hidden"><div class="section-heading"><div><p class="eyebrow">CERTIFICATE ARCHIVE</p><h3>證照歸檔</h3><p class="muted">集中查閱所有簽呈申請所上傳的證照；僅管理者及經營管理層可進入。</p></div><button class="secondary" id="refreshCertificateArchive" type="button">重新整理</button></div><div class="panel"><label>搜尋單號／申請人／部門／證照名稱<input id="certificateArchiveSearch" type="search" placeholder="輸入關鍵字"></label><div id="certificateArchiveList"><p class="muted">載入中…</p></div></div></section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
     </section>
   </main>
