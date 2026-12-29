@@ -14,7 +14,7 @@
   const say = (id, message, good=false) => { const el=$(id); if(el){el.textContent=message;el.style.color=good?'#28724f':'';} };
   const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dateText = (s) => s ? new Date(s+'T00:00:00').toLocaleDateString('zh-TW') : '—';
-  const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',approved:'已核准',rejected:'未核准',cancelled:'已取消'}[s]||s);
+  const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待經營管理層簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消'}[s]||s);
   const statusClass = (s) => s==='approved'?'approved':s==='rejected'?'rejected':'pending';
   const formatRequest = (r, actions='') => `<div class="request-row"><div><b>${esc(r.leave_type)}</b><div class="muted">${dateText(r.start_date)} ～ ${dateText(r.end_date)}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status ${statusClass(r.status)}">${statusText(r.status)}</span></div><div class="row-actions">${actions}</div></div>`;
 
@@ -56,7 +56,7 @@
     const used=(ledger||[]).filter(x=>x.entry_type==='deduction').reduce((n,x)=>n+Math.abs(Number(x.hours)),0);
     $('balanceValue').textContent=balance.toFixed(1).replace(/\.0$/,'');
     $('usedValue').textContent=used.toFixed(1).replace(/\.0$/,'');
-    $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin'].includes(x.status)).length;
+    $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin','pending_executive'].includes(x.status)).length;
     $('recentRequests').innerHTML=(requests||[]).slice(0,5).map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
     const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     const ledgerLabel={grant:'年度給假／補入',deduction:'特休扣抵',adjustment:'人工調整',reversal:'扣抵返還'};
@@ -69,7 +69,8 @@
     $('historyList').innerHTML=requestsCache.map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
   }
   async function loadApprovals() {
-    const stages=profile.role==='admin'?['pending_supervisor','pending_admin']:['pending_supervisor'];
+    const isExecutive=['JIN201001','JIN210823'].includes(profile.employee_no);
+    const stages=isExecutive?['pending_executive']:(profile.role==='admin'?['pending_supervisor','pending_admin']:['pending_supervisor']);
     let query=client.from('leave_requests').select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department,employee_no)').in('status',stages).order('created_at');
     if(profile.role==='department_manager') query=query.eq('department',profile.department);
     const {data,error}=await query;
