@@ -828,6 +828,7 @@
     try{await enterSession();}catch(err){say('loginMessage',err.message);await client.auth.signOut();}
   });
   $('logoutButton').addEventListener('click',()=>client.auth.signOut());
+  $('mobileLogoutButton').addEventListener('click',()=>client.auth.signOut());
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)goto(b.dataset.page);});
   ['leaveRecordFrom','leaveRecordTo','leaveRecordDepartment','leaveRecordStatus','leaveRecordSearch'].forEach(id=>{
     $(id).addEventListener('input',renderAllLeaveRecords);
