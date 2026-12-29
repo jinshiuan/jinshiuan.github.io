@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-geofence-1"></script>
+  <script defer src="./app.js?v=20261229-attendance-archive-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -43,6 +43,7 @@
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
         <button class="nav-item hidden" data-page="leaveBalance" id="leaveBalanceNav">特休統計</button>
+        <button class="nav-item hidden" data-page="attendanceArchive" id="attendanceArchiveNav">出勤歸檔管理</button>
         <button class="nav-item" data-page="certificateArchive" id="certificateArchiveNav">證照上傳／歸檔</button>
       </nav>
       <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
@@ -122,6 +123,20 @@
           <div class="section-heading"><span id="allLeaveRecordsCount" class="muted">載入中…</span><div class="row-actions"><button class="secondary" id="clearLeaveRecordFilters" type="button">清除篩選</button><button class="primary" id="exportLeaveRecordsExcel" type="button">匯出 Excel 報表</button></div></div>
           <div id="allLeaveRecordsList"><p class="muted">載入中…</p></div>
         </div>
+      </section>
+      <section id="page-attendanceArchive" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">MONTHLY ATTENDANCE ARCHIVE</p><h3>每月出勤歸檔管理</h3><p class="muted">系統預設整理上個月全體員工紀錄；下載後由管理者選擇電腦硬碟及資料夾儲存。</p></div></div>
+        <div class="panel"><div class="form-grid">
+          <label>歸檔月份<input id="attendanceArchiveMonth" type="month"></label>
+          <label>歸檔狀態<input id="attendanceArchiveStatus" type="text" value="尚未確認歸檔" disabled></label>
+        </div><div class="stat-grid">
+          <article class="stat-card"><span>本月打卡紀錄筆數</span><strong id="attendanceArchiveRows">—</strong><small>筆</small></article>
+          <article class="stat-card"><span>在職員工人數</span><strong id="attendanceArchiveEmployees">—</strong><small>人</small></article>
+          <article class="stat-card"><span>異常紀錄筆數</span><strong id="attendanceArchiveAnomalies">—</strong><small>筆</small></article>
+        </div><p id="attendanceArchiveMessage" class="message" aria-live="polite">選擇月份後，系統會整理該月全體員工資料。</p>
+        <div class="row-actions"><button class="secondary" id="refreshAttendanceArchive" type="button">重新整理資料</button><button class="primary" id="downloadAttendanceArchive" type="button">下載 Excel 歸檔檔案</button><button class="secondary" id="confirmAttendanceArchive" type="button" disabled>我已儲存檔案，確認完成歸檔</button></div>
+        <p class="muted">檔名格式：YYYY年MM月全體員工出勤紀錄.xlsx。Excel 包含每日打卡明細、員工月統計、GPS 座標、定位精度、距離及異常提示。系統不會刪除 Supabase 原始打卡資料。</p></div>
+        <div class="section-heading"><div><p class="eyebrow">ARCHIVE HISTORY</p><h3>已確認歸檔月份</h3></div></div><div id="attendanceArchiveHistory" class="panel"><p class="muted">載入中…</p></div>
       </section>
       <section id="page-employees" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">EMPLOYEE ADMIN</p><h3>員工資料</h3><p class="muted">僅管理者可查看全體員工資料。</p></div></div>
