@@ -43,7 +43,7 @@
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
         <button class="nav-item hidden" data-page="leaveBalance" id="leaveBalanceNav">特休統計</button>
-        <button class="nav-item hidden" data-page="certificateArchive" id="certificateArchiveNav">證照歸檔</button>
+        <button class="nav-item" data-page="certificateArchive" id="certificateArchiveNav">證照上傳／歸檔</button>
       </nav>
       <div class="side-bottom"><span id="sideUser"></span><button id="logoutButton" class="text-button">登出</button></div>
     </aside>
@@ -177,7 +177,7 @@
         <div class="section-heading"><div><p class="eyebrow">REQUESTS & APPROVALS</p><h3>我的申請／待我簽核</h3></div></div>
         <div id="generalApprovalList" class="panel"><p class="muted">載入中…</p></div>
       </section>
-      <section id="page-certificateArchive" class="page hidden"><div class="section-heading"><div><p class="eyebrow">CERTIFICATE ARCHIVE</p><h3>證照歸檔</h3><p class="muted">獨立證照庫與簽呈附件分開管理；僅管理者及經營管理層可進入。</p></div><button class="secondary" id="refreshCertificateArchive" type="button">重新整理</button></div><div class="panel" style="margin-bottom:16px"><h3>獨立證照上傳</h3><form id="standaloneCertificateForm"><label>選擇證照檔案（可多選；PDF、JPG、PNG、WebP；每個檔案上限 10MB）<input id="standaloneCertificateFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label><label>備註（選填）<input id="standaloneCertificateNote" type="text" maxlength="300" placeholder="例如：堆高機操作證、急救人員證照"></label><p id="standaloneCertificateMessage" class="message"></p><button class="primary" type="submit">上傳並歸檔</button></form></div><div class="panel" style="margin-bottom:16px"><h3>獨立證照庫</h3><label>搜尋證照名稱／上傳人／備註<input id="standaloneCertificateSearch" type="search" placeholder="輸入關鍵字"></label><div id="standaloneCertificateList"><p class="muted">載入中…</p></div></div><div class="panel"><h3>簽呈附帶證照（與獨立證照庫分開）</h3><label>搜尋單號／申請人／部門／證照名稱<input id="certificateArchiveSearch" type="search" placeholder="輸入關鍵字"></label><div id="certificateArchiveList"><p class="muted">載入中…</p></div></div></section>
+      <section id="page-certificateArchive" class="page hidden"><div class="section-heading"><div><p class="eyebrow">CERTIFICATE ARCHIVE</p><h3>證照歸檔</h3><p class="muted">員工及部門主管可上傳本人證照；管理者及經營管理層可查閱完整歸檔。</p></div><button class="secondary" id="refreshCertificateArchive" type="button">重新整理</button></div><div class="panel" style="margin-bottom:16px"><h3>獨立證照上傳</h3><form id="standaloneCertificateForm"><label>選擇證照檔案（可多選；PDF、JPG、PNG、WebP；每個檔案上限 10MB）<input id="standaloneCertificateFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label><label>備註（選填）<input id="standaloneCertificateNote" type="text" maxlength="300" placeholder="例如：堆高機操作證、急救人員證照"></label><p id="standaloneCertificateMessage" class="message"></p><button class="primary" type="submit">上傳並歸檔</button></form></div><div id="certificateArchiveManagement" class="hidden"><div class="panel" style="margin-bottom:16px"><h3>獨立證照庫</h3><label>搜尋證照名稱／上傳人／備註<input id="standaloneCertificateSearch" type="search" placeholder="輸入關鍵字"></label><div id="standaloneCertificateList"><p class="muted">載入中…</p></div></div><div class="panel"><h3>簽呈附帶證照（與獨立證照庫分開）</h3><label>搜尋單號／申請人／部門／證照名稱<input id="certificateArchiveSearch" type="search" placeholder="輸入關鍵字"></label><div id="certificateArchiveList"><p class="muted">載入中…</p></div></div></div></section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
     </section>
   </main>
