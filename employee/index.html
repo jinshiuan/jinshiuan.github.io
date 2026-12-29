@@ -17,10 +17,10 @@
       <p class="eyebrow">JINSHIUAN AUTO PARTS LTD.</p>
       <h1>員工線上請假系統</h1>
       <p class="muted">請使用員工編號登入</p>
-      <form id="loginForm">
-        <label>員工編號<input id="loginId" autocomplete="username" required></label>
+      <form id="loginForm" autocomplete="off"><input type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px"><input type="password" name="password" autocomplete="current-password" tabindex="-1" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
+        <label>員工編號<input id="loginId" name="js_employee_code_input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
         <label>密碼
-          <span class="password-field"><input id="loginPassword" type="password" autocomplete="current-password" required><button id="toggleLoginPassword" class="password-toggle" type="button" aria-label="顯示密碼">顯示</button></span>
+          <span class="password-field"><input id="loginPassword" name="js_employee_secret_input" type="password" autocomplete="off" required><button id="toggleLoginPassword" class="password-toggle" type="button" aria-label="顯示密碼">顯示</button></span>
         </label>
         <button class="primary full" type="submit">登入系統</button>
         <p id="loginMessage" class="message" aria-live="polite"></p>
