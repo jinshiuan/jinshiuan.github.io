@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-overtime-2"></script>
+  <script defer src="./app.js?v=20261229-general-approval-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -38,6 +38,7 @@
         <button class="nav-item" data-page="history">我的紀錄</button>
         <button class="nav-item" data-page="attendance">上下班打卡</button>
         <button class="nav-item" data-page="overtime">加班申請／統計</button>
+        <button class="nav-item" data-page="generalApprovals">一般簽核申請</button>
         <button class="nav-item hidden" data-page="approvals" id="approvalsNav">待簽核案件</button>
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
@@ -156,6 +157,21 @@
         <div class="section-heading"><div><p class="eyebrow">MONTHLY RECORDS</p><h3>每月加班紀錄</h3><p class="muted">員工查看本人、部門主管查看所屬部門、管理者查看全公司；統計只計入已核准時數。</p></div></div>
         <div class="panel"><h3>人員加班時數合計</h3><p class="muted">依所選月份彙總已核准時數；管理者可查看全公司，部門主管可查看所屬部門。</p><div id="overtimeEmployeeSummary"><p class="muted">載入中…</p></div></div>
         <div id="overtimeList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+      <section id="page-generalApprovals" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">GENERAL APPROVAL</p><h3>一般簽核申請</h3><p class="muted">固定流程：申請人 → 部門主管 → 管理者 → 經營管理 → 結案。不同意時可退回上一階段，並須填寫補充說明。</p></div><button class="secondary" id="refreshGeneralApprovals" type="button">重新整理</button></div>
+        <div class="panel"><h3>新增簽核申請</h3><form id="generalApprovalForm" class="form-grid">
+          <label>申請日期<input id="generalApprovalDate" type="date" disabled></label>
+          <label>申請人<input id="generalApprovalApplicant" disabled></label>
+          <label>部門<input id="generalApprovalDepartment" disabled></label>
+          <label>申請類別<select id="generalApprovalCategory" required><option value="">請選擇</option><option>零用金申請</option><option>帳務調整</option><option>客訴</option><option>採購及費用申請</option><option>業務特殊事項</option><option>其他簽核事項</option></select></label>
+          <label class="span-2">申請主旨<input id="generalApprovalSubject" required maxlength="160"></label>
+          <label class="span-2">詳細內容／申請原因<textarea id="generalApprovalDescription" rows="4" required></textarea></label>
+          <label>申請金額（無金額可留空）<input id="generalApprovalAmount" type="number" min="0" step="0.01" placeholder="選填"></label>
+          <div class="span-2 form-actions"><button class="primary" type="submit" id="submitGeneralApproval">送出簽核</button><span id="generalApprovalMessage" class="message"></span></div>
+        </form></div>
+        <div class="section-heading"><div><p class="eyebrow">REQUESTS & APPROVALS</p><h3>我的申請／待我簽核</h3></div></div>
+        <div id="generalApprovalList" class="panel"><p class="muted">載入中…</p></div>
       </section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
     </section>
