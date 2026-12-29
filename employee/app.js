@@ -562,7 +562,7 @@
     $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>');
     $('generalApprovalList').querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
     $('generalApprovalList').querySelectorAll('[data-general-files]').forEach(async el=>{
-      const {data,error}=await client.from('general_approval_attachments').select('*').eq('request_id',el.dataset.generalFiles).order('created_at');
+      const {data,error}=await client.from('general_approval_attachments').select('*').eq('request_id',el.dataset.generalFiles).eq('file_category','general').order('created_at');
       if(error){el.textContent='附件讀取失敗：'+error.message;return;}
       if(!data?.length){el.innerHTML='<span class="muted">無附件</span>';return;}
       const links=await Promise.all(data.map(async file=>{
@@ -588,7 +588,7 @@
     if(!r){win.close();alert('找不到申請資料，請重新整理。');return;}
     const [{data:logs,error:logError},{data:files,error:fileError}]=await Promise.all([
       client.from('general_approval_logs').select('*').eq('request_id',id).order('created_at'),
-      client.from('general_approval_attachments').select('*').eq('request_id',id).order('created_at')
+      client.from('general_approval_attachments').select('*').eq('request_id',id).eq('file_category','general').order('created_at')
     ]);
     if(logError||fileError){win.document.body.innerHTML='<p>讀取列印資料失敗：'+esc(logError?.message||fileError?.message)+'</p>';return;}
     const fileLinks=await Promise.all((files||[]).map(async f=>{
