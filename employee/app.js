@@ -19,7 +19,7 @@
     const select=$('delegateName');
     select.innerHTML='<option value="">代理人名單載入中…</option>';
     const {data,error}=await client.rpc('get_active_leave_delegates');
-    if(error){select.innerHTML='<option value="">代理人名單載入失敗，請重新整理</option>';console.error('代理人名單載入失敗：',error);return;}
+    if(error){select.innerHTML='<option value="">代理人名單載入失敗：${esc(error.message||error.code||'請聯絡管理者')}</option>';console.error('代理人名單載入失敗：',error);return;}
     const people=data||[];
     select.innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}｜${esc(p.employee_no||'')}</option>`).join('');
     if(!people.length) select.innerHTML='<option value="">目前沒有其他在職員工</option>';
