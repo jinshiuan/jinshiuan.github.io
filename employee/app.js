@@ -252,8 +252,11 @@
   async function loadAttendance() {
     const today=taipeiDate();
     $('attendanceToday').textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());
-    $('attendanceDateFilter').value=$('attendanceDateFilter').value||today;
-    const {data:mine,error:mineError}=await client.from('attendance_records').select('*').eq('user_id',currentUser.id).order('work_date',{ascending:false}).limit(30);
+    $('attendanceMonthFilter').value=$('attendanceMonthFilter').value||today.slice(0,7);
+    const month=$('attendanceMonthFilter').value;
+    const monthStart=month+'-01';
+    const monthEnd=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+    const {data:mine,error:mineError}=await client.from('attendance_records').select('*').eq('user_id',currentUser.id).gte('work_date',monthStart).lt('work_date',monthEnd).order('work_date',{ascending:false});
     if(mineError){$('myAttendanceList').textContent='讀取失敗：'+mineError.message;return;}
     const todayRecord=(mine||[]).find(r=>r.work_date===today);
     $('attendanceStatus').textContent=!todayRecord?'尚未上班打卡':todayRecord.check_out_at?'已完成今日上下班打卡':'已上班打卡，尚未下班';
@@ -265,8 +268,10 @@
     if(canViewTeam) await loadTeamAttendance();
   }
   async function loadTeamAttendance() {
-    const date=$('attendanceDateFilter').value||taipeiDate();
-    let query=client.from('attendance_records').select('*').eq('work_date',date).order('department').order('employee_no');
+    const month=$('attendanceMonthFilter').value||taipeiDate().slice(0,7);
+    const monthStart=month+'-01';
+    const monthEnd=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1).toISOString().slice(0,10);
+    let query=client.from('attendance_records').select('*').gte('work_date',monthStart).lt('work_date',monthEnd).order('work_date',{ascending:false}).order('department').order('employee_no');
     if(profile.role==='department_manager') query=query.eq('department',profile.department);
     const [{data:records,error},{data:people, error:peopleError}]=await Promise.all([
       query,
@@ -289,7 +294,7 @@
   $('clockInButton').addEventListener('click',()=>clockAction('clock_in'));
   $('clockOutButton').addEventListener('click',()=>clockAction('clock_out'));
   $('attendanceRefreshButton').addEventListener('click',loadTeamAttendance);
-  $('attendanceDateFilter').addEventListener('change',loadTeamAttendance);
+  $('attendanceMonthFilter').addEventListener('change',loadAttendance);
   function openEmployeeEdit(id) {
     const e=employeeCache.find(x=>x.user_id===id); if(!e)return;
     $('employeeEditUserId').value=e.user_id;
