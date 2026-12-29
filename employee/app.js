@@ -403,7 +403,9 @@
   $('leaveForm').addEventListener('submit',async e=>{
     e.preventDefault();say('applyMessage','送出中…');
     const payload={user_id:currentUser.id,leave_type:$('leaveType').value,start_date:$('startDate').value,end_date:$('endDate').value,start_time:$('startTime').value,end_time:$('endTime').value,hours:Number($('leaveHours').value),reason:$('leaveReason').value.trim(),delegate_name:$('delegateName').value||null,department:profile.department};
-    const timePattern=/^(?:[01]\\d|2[0-3]):[0-5]\\d$/;\n    if(!timePattern.test(payload.start_time)||!timePattern.test(payload.end_time)){say('applyMessage','時間請使用 24 小時制 HH:MM 格式，例如 08:30 或 17:30。');return;}\n    if(payload.end_date<payload.start_date||(payload.end_date===payload.start_date&&payload.end_time<=payload.start_time)){say('applyMessage','結束日期與時間必須晚於開始日期與時間。');return;}
+    const timePattern=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if(!timePattern.test(payload.start_time)||!timePattern.test(payload.end_time)){say('applyMessage','時間請使用 24 小時制 HH:MM 格式，例如 08:30 或 17:30。');return;}
+    if(payload.end_date<payload.start_date||(payload.end_date===payload.start_date&&payload.end_time<=payload.start_time)){say('applyMessage','結束日期與時間必須晚於開始日期與時間。');return;}
     if(payload.leave_type==='特休'){
       const {data:balance,error}=await client.rpc('get_my_leave_balance');
       if(error){say('applyMessage','無法確認特休餘額：'+error.message);return;}
