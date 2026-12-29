@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-attendance-month-2"></script>
+  <script defer src="./app.js?v=20261229-overtime-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -37,6 +37,7 @@
         <button class="nav-item" data-page="apply">請假申請</button>
         <button class="nav-item" data-page="history">我的紀錄</button>
         <button class="nav-item" data-page="attendance">上下班打卡</button>
+        <button class="nav-item" data-page="overtime">加班申請／統計</button>
         <button class="nav-item hidden" data-page="approvals" id="approvalsNav">待簽核案件</button>
         <button class="nav-item hidden" data-page="leaveRecords" id="leaveRecordsNav">全公司請假紀錄</button>
         <button class="nav-item hidden" data-page="employees" id="employeesNav">員工管理</button>
@@ -131,6 +132,29 @@
           <article class="stat-card"><span>在職員工特休剩餘總時數</span><strong id="leaveBalanceTotal">—</strong><small>小時</small></article>
         </div>
         <div id="leaveBalanceList" class="panel"><p class="muted">載入中…</p></div>
+      </section>
+
+      <section id="page-overtime" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">OVERTIME REQUEST & SUMMARY</p><h3>加班申請與時數統計</h3><p class="muted">所有在職員工均可提出申請；加班申請由管理者直接核准。</p></div><label>統計月份<input id="overtimeMonth" type="month"></label></div>
+        <div class="stat-grid">
+          <article class="stat-card"><span>本人本月已核准加班</span><strong id="overtimeMyTotal">0</strong><small>小時</small></article>
+          <article class="stat-card"><span>全公司本月已核准加班</span><strong id="overtimeCompanyTotal">—</strong><small>管理者可查看，小時</small></article>
+          <article class="stat-card"><span>本月申請筆數</span><strong id="overtimeCount">0 筆</strong></article>
+        </div>
+        <div class="panel">
+          <h3>提出加班申請</h3>
+          <form id="overtimeForm">
+            <div class="form-grid">
+              <label>加班日期<input id="overtimeDate" type="date" required></label>
+              <label>開始時間<input id="overtimeStart" type="time" required></label>
+              <label>結束時間<input id="overtimeEnd" type="time" required></label>
+              <label class="span-2">加班原因／工作內容<textarea id="overtimeReason" rows="2" required></textarea></label>
+            </div>
+            <div class="form-actions"><button class="primary" type="submit">送出加班申請</button><span id="overtimeMessage" class="muted"></span></div>
+          </form>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">MONTHLY RECORDS</p><h3>每月加班紀錄</h3><p class="muted">員工查看本人、部門主管查看所屬部門、管理者查看全公司；統計只計入已核准時數。</p></div></div>
+        <div id="overtimeList" class="panel"><p class="muted">載入中…</p></div>
       </section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
     </section>
