@@ -61,7 +61,8 @@
     $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveBalanceNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveRecordsNav').classList.toggle('hidden',profile.role!=='admin');
-    $('certificateArchiveNav').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
+    $('certificateArchiveNav').classList.remove('hidden');
+    $('certificateArchiveManagement').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
   async function loadOverview() {
