@@ -41,6 +41,7 @@
     if(page==='approvals') loadApprovals();
     if(page==='leaveRecords') loadAllLeaveRecords();
     if(page==='employees') loadEmployees();
+    if(page==='leaveBalance') loadLeaveBalanceStats();
   }
   async function loadProfile() {
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
@@ -54,6 +55,7 @@
     const canApprove=['department_manager','admin'].includes(profile.role);
     $('approvalsNav').classList.toggle('hidden',!canApprove);
     $('employeesNav').classList.toggle('hidden',profile.role!=='admin');
+    $('leaveBalanceNav').classList.toggle('hidden',profile.role!=='admin');
     $('leaveRecordsNav').classList.toggle('hidden',profile.role!=='admin');
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
@@ -133,6 +135,36 @@
       const p=r.employee_profiles||{};
       return '<div class="request-row"><div><b>'+esc(p.full_name||'員工')+'（'+esc(p.employee_no||r.employee_no||'')+'）</b><div class="muted">'+esc(p.department||r.department||'')+'｜'+esc(r.leave_type)+'</div><div class="muted">'+dateText(r.start_date)+' ～ '+dateText(r.end_date)+'</div></div><div>'+esc(r.hours)+' 小時</div><div><span class="status '+statusClass(r.status)+'">'+statusText(r.status)+'</span><div class="muted">'+esc(r.reason||'')+'</div></div><div class="muted">申請：'+(r.created_at?new Date(r.created_at).toLocaleDateString('zh-TW'):'—')+'</div></div>';
     }).join('')||'<p class="muted">沒有符合條件的請假紀錄。</p>';
+  }
+
+  async function loadLeaveBalanceStats() {
+    $('leaveBalanceList').innerHTML='<p class="muted">統計資料載入中…</p>';
+    const {data:people,error}=await client.from('employee_profiles')
+      .select('user_id,employee_no,full_name,department,is_active')
+      .order('department').order('employee_no');
+    if(error){$('leaveBalanceList').textContent='讀取員工資料失敗：'+error.message;return;}
+    const ids=(people||[]).map(p=>p.user_id);
+    const {data:ledger,error:ledgerError}=ids.length
+      ? await client.from('leave_ledger').select('employee_user_id,hours').in('employee_user_id',ids)
+      : {data:[],error:null};
+    if(ledgerError){$('leaveBalanceList').textContent='讀取特休異動紀錄失敗：'+ledgerError.message;return;}
+    const totals={};
+    (ledger||[]).forEach(x=>totals[x.employee_user_id]=(totals[x.employee_user_id]||0)+Number(x.hours));
+    const active=(people||[]).filter(p=>p.is_active);
+    const activeTotal=active.reduce((sum,p)=>sum+(totals[p.user_id]||0),0);
+    $('leaveBalanceCount').textContent='在職員工 '+active.length+' 位';
+    $('leaveBalanceTotal').textContent=activeTotal.toFixed(1).replace(/\\.0$/,'');
+    $('leaveBalanceList').innerHTML=`
+      <div class="employee-toolbar"><span class="muted">餘額依特休異動紀錄加總，包含年度給假、扣抵、調整及返還。</span><button class="secondary" id="refreshLeaveBalance" type="button">重新統計</button></div>
+      <div class="employee-table-wrap"><table class="employee-table">
+        <thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>目前剩餘特休</th><th>在職狀態</th></tr></thead>
+        <tbody>${(people||[]).map(p=>`<tr>
+          <td>${esc(p.employee_no)}</td><td><b>${esc(p.full_name)}</b></td><td>${esc(p.department||'—')}</td>
+          <td><b>${(totals[p.user_id]||0).toFixed(1).replace(/\\.0$/,'')} 小時</b></td>
+          <td><span class="status ${p.is_active?'approved':'rejected'}">${p.is_active?'在職':'停用'}</span></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    $('refreshLeaveBalance').addEventListener('click',loadLeaveBalanceStats);
   }
 
   async function loadEmployees() {
