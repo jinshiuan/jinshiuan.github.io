@@ -35,7 +35,7 @@
     document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
     $('page-'+page)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
-    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理'};
+    const titles={overview:'總覽',apply:'請假申請',history:'我的紀錄',attendance:'上下班打卡',approvals:'待簽核案件',leaveRecords:'全公司請假紀錄',employees:'員工管理',overtime:'加班申請與統計'};
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
@@ -43,6 +43,7 @@
     if(page==='leaveRecords') loadAllLeaveRecords();
     if(page==='employees') loadEmployees();
     if(page==='leaveBalance') loadLeaveBalanceStats();
+    if(page==='overtime') loadOvertime();
   }
   async function loadProfile() {
     const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
@@ -249,6 +250,50 @@
   }
   const taipeiDate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const taipeiDateTime = (value) => value ? new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)) : '—';
+
+  async function loadOvertime() {
+    const month=$('overtimeMonth').value||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,7);
+    $('overtimeMonth').value=month;
+    const start=month+'-01';
+    const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);
+    $('overtimeList').innerHTML='<p class="muted">資料載入中…</p>';
+    const {data,error}=await client.from('overtime_requests').select('*').gte('overtime_date',start).lt('overtime_date',end).order('overtime_date',{ascending:false}).order('created_at',{ascending:false});
+    if(error){$('overtimeList').textContent='讀取加班紀錄失敗：'+error.message;return;}
+    const rows=data||[];
+    const approved=rows.filter(x=>x.status==='approved');
+    const total=approved.reduce((n,x)=>n+Number(x.hours||0),0);
+    const mine=approved.filter(x=>x.user_id===currentUser.id).reduce((n,x)=>n+Number(x.hours||0),0);
+    $('overtimeCompanyTotal').textContent=profile.role==='admin'?total.toFixed(1):'—';
+    $('overtimeMyTotal').textContent=mine.toFixed(1);
+    $('overtimeCount').textContent=rows.length+' 筆';
+    $('overtimeList').innerHTML=rows.map(r=>{
+      const status={pending_admin:'待管理者核准',approved:'已核准',rejected:'未核准'}[r.status]||r.status;
+      const actions=profile.role==='admin'&&r.status==='pending_admin'?'<div class="row-actions"><button class="primary" data-overtime-review="approved" data-id="'+r.id+'">核准</button><button class="danger" data-overtime-review="rejected" data-id="'+r.id+'">不核准</button></div>':'';
+      return '<div class="request-row"><div><b>'+esc(r.employee_name)+'｜'+esc(r.employee_no)+'</b><div class="muted">'+esc(r.department)+'｜'+dateText(r.overtime_date)+' '+String(r.start_time).slice(0,5)+'～'+String(r.end_time).slice(0,5)+'</div><div class="muted">'+esc(r.reason)+'</div>'+(r.review_note?'<div class="muted">簽核意見：'+esc(r.review_note)+'</div>':'')+'</div><div><b>'+Number(r.hours).toFixed(2)+' 小時</b></div><div><span class="status '+(r.status==='approved'?'approved':r.status==='rejected'?'rejected':'pending')+'">'+status+'</span></div><div>'+actions+'</div></div>';
+    }).join('')||'<p class="muted">本月份尚無加班申請紀錄。</p>';
+  }
+  $('overtimeForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    say('overtimeMessage','送出中…');
+    const payload={user_id:currentUser.id,overtime_date:$('overtimeDate').value,start_time:$('overtimeStart').value,end_time:$('overtimeEnd').value,reason:$('overtimeReason').value.trim()};
+    if(!payload.overtime_date||!payload.start_time||!payload.end_time||!payload.reason){say('overtimeMessage','請完整填寫加班日期、時間及原因。');return;}
+    if(payload.end_time<=payload.start_time){say('overtimeMessage','結束時間必須晚於開始時間；跨日加班請分開申請。');return;}
+    const {error}=await client.from('overtime_requests').insert(payload);
+    if(error){say('overtimeMessage','送出失敗：'+error.message);return;}
+    $('overtimeForm').reset();say('overtimeMessage','加班申請已送出，等待管理者核准。',true);await loadOvertime();
+  });
+  $('overtimeMonth').addEventListener('change',loadOvertime);
+  $('overtimeList').addEventListener('click',async e=>{
+    const b=e.target.closest('[data-overtime-review]');
+    if(!b)return;
+    if(profile.role!=='admin'){alert('僅管理者可以核准加班申請。');return;}
+    const note=prompt('簽核意見（可留空）：')||'';
+    b.disabled=true;
+    const {error}=await client.rpc('review_overtime_request',{p_request_id:b.dataset.id,p_decision:b.dataset.overtimeReview,p_review_note:note});
+    if(error){alert('簽核失敗：'+error.message);b.disabled=false;return;}
+    await loadOvertime();
+  });
+
   async function loadAttendance() {
     const today=taipeiDate();
     $('attendanceToday').textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());
