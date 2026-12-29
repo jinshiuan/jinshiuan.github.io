@@ -63,7 +63,7 @@
       </section>
 
       <section id="page-apply" class="page hidden">
-        <div class="section-heading"><div><p class="eyebrow">NEW REQUEST</p><h3>填寫請假申請</h3><p class="muted">送出後依序由部門主管及管理者簽核。</p></div></div>
+        <div class="section-heading"><div><p class="eyebrow">NEW REQUEST</p><h3>填寫請假申請</h3><p class="muted">一般部門依序由部門主管、管理者簽核；業務部由管理者直接簽核。連續請假 3 天（含）以上，另須經營管理層核准。</p></div></div>
         <form id="leaveForm" class="panel form-grid">
           <label>假別<select id="leaveType" required><option value="特休">特休</option><option value="事假">事假</option><option value="病假">病假</option><option value="補休">補休</option><option value="公假">公假</option><option value="其他">其他</option></select></label>
           <label>請假時數<input id="leaveHours" type="number" min="0.5" step="0.5" placeholder="例如：8" required></label>
@@ -109,7 +109,7 @@
             <label>開始日期<input id="leaveRecordFrom" type="date"></label>
             <label>結束日期<input id="leaveRecordTo" type="date"></label>
             <label>部門<select id="leaveRecordDepartment"><option value="">全部部門</option></select></label>
-            <label>簽核狀態<select id="leaveRecordStatus"><option value="">全部狀態</option><option value="pending_supervisor">待部門主管簽核</option><option value="pending_admin">待管理者確認</option><option value="approved">已核准</option><option value="rejected">未核准</option><option value="cancelled">已取消</option></select></label>
+            <label>簽核狀態<select id="leaveRecordStatus"><option value="">全部狀態</option><option value="pending_supervisor">待部門主管簽核</option><option value="pending_admin">待管理者確認</option><option value="pending_executive">待經營管理層簽核</option><option value="approved">已核准</option><option value="rejected">未核准</option><option value="cancelled">已取消</option></select></label>
             <label class="span-2">搜尋員工／員工編號／假別／事由<input id="leaveRecordSearch" type="search" placeholder="輸入關鍵字"></label>
           </div>
           <div class="section-heading"><span id="allLeaveRecordsCount" class="muted">載入中…</span><button class="secondary" id="clearLeaveRecordFilters" type="button">清除篩選</button></div>
