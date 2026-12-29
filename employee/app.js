@@ -522,7 +522,25 @@
     if(r.current_stage==='admin') return profile.role==='admin'&&!['JIN201001','JIN210823'].includes(profile.employee_no);
     return false;
   }
+  async function loadGeneralApprovalNumbers(){
+    const select=$('generalApprovalNo');
+    const previous=select.value;
+    select.innerHTML='<option value="">請選擇簽呈單號</option>';
+    const {data:usedData,error}=await client.rpc('get_used_general_approval_numbers');
+    if(error){select.innerHTML='<option value="">單號載入失敗：'+esc(error.message)+'</option>';return;}
+    const used=new Set(usedData||[]);
+    for(let n=1;n<=9999;n++){
+      const no='JIS-2027'+String(n).padStart(4,'0');
+      const option=document.createElement('option');
+      option.value=no;
+      option.textContent=used.has(no)?no+'（已使用）':no;
+      if(used.has(no)){option.disabled=true;option.style.backgroundColor='#111';option.style.color='#fff';}
+      select.appendChild(option);
+    }
+    if(previous&&!used.has(previous))select.value=previous;
+  }
   async function loadGeneralApprovals(){
+    await loadGeneralApprovalNumbers();
     $('generalApprovalDate').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
     $('generalApprovalApplicant').value=profile.full_name;
     $('generalApprovalDepartment').value=profile.department;
@@ -537,7 +555,7 @@
       const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
       const buttons=canReviewGeneral(r)?'<div class="row-actions"><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回上一關</button></div>':'';
       const resubmit=canResubmitGeneral(r)?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
-      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div data-general-files="'+r.id+'">附件載入中…</div><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button></div>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
+      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div data-general-files="'+r.id+'">附件載入中…</div><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button></div>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
     };
     $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>');
     $('generalApprovalList').querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
@@ -578,7 +596,7 @@
     const logRows=(logs||[]).map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString('zh-TW')+'</td><td>'+esc(x.actor_name)+'</td><td>'+esc(({submitted:'提出申請',approved:'同意',returned:'退回',resubmitted:'補充後重新送簽'}[x.action]||x.action))+'</td><td>'+esc(x.note||'')+'</td></tr>').join('');
     const status=r.status==='approved'?'已核准結案':r.status==='returned'?'退回補充':'簽核中';
     win.document.open();
-    win.document.write('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>一般簽核單 - '+esc(r.subject)+'</title><style>body{font-family:Arial,"Microsoft JhengHei",sans-serif;color:#222;margin:28px}h1{text-align:center;font-size:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #777;padding:8px;text-align:left;vertical-align:top}th{width:18%;background:#f3f3f3}.content{white-space:pre-wrap;min-height:80px}.muted{color:#555}@media print{body{margin:12mm}a{color:#000;text-decoration:none}}</style><h1>今絢企業股份有限公司<br>一般簽核申請單</h1><table><tr><th>申請日期</th><td>'+new Date(r.created_at).toLocaleDateString('zh-TW')+'</td><th>目前狀態</th><td>'+status+'</td></tr><tr><th>申請人</th><td>'+esc(r.applicant_name)+'</td><th>部門</th><td>'+esc(r.department)+'</td></tr><tr><th>申請類別</th><td>'+esc(r.category)+'</td><th>申請金額</th><td>'+(r.amount===null?'—':Number(r.amount).toLocaleString('zh-TW')+' 元')+'</td></tr><tr><th>申請主旨</th><td colspan="3">'+esc(r.subject)+'</td></tr><tr><th>詳細內容／申請原因</th><td colspan="3" class="content">'+esc(r.description)+'</td></tr></table><h3>附件清單</h3><ul>'+((fileLinks.length?fileLinks.join(''):'<li>無附件</li>'))+'</ul><h3>簽核歷程及意見</h3><table><thead><tr><th>日期時間</th><th>簽核人</th><th>動作</th><th>簽核意見／補充說明</th></tr></thead><tbody>'+logRows+'</tbody></table><p class="muted">列印時間：'+new Date().toLocaleString('zh-TW')+'</p><script>window.onload=()=>window.print();<\/script></html>');
+    win.document.write('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>一般簽核單 - '+esc(r.subject)+'</title><style>body{font-family:Arial,"Microsoft JhengHei",sans-serif;color:#222;margin:28px}h1{text-align:center;font-size:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #777;padding:8px;text-align:left;vertical-align:top}th{width:18%;background:#f3f3f3}.content{white-space:pre-wrap;min-height:80px}.muted{color:#555}@media print{body{margin:12mm}a{color:#000;text-decoration:none}}</style><h1>今絢企業股份有限公司<br>一般簽核申請單</h1><table><tr><th>簽呈單號</th><td>'+esc(r.document_no||'未編號')+'</td><th>申請日期</th><td>'+new Date(r.created_at).toLocaleDateString('zh-TW')+'</td><th>目前狀態</th><td>'+status+'</td></tr><tr><th>申請人</th><td>'+esc(r.applicant_name)+'</td><th>部門</th><td>'+esc(r.department)+'</td></tr><tr><th>申請類別</th><td>'+esc(r.category)+'</td><th>申請金額</th><td>'+(r.amount===null?'—':Number(r.amount).toLocaleString('zh-TW')+' 元')+'</td></tr><tr><th>申請主旨</th><td colspan="3">'+esc(r.subject)+'</td></tr><tr><th>詳細內容／申請原因</th><td colspan="3" class="content">'+esc(r.description)+'</td></tr></table><h3>附件清單</h3><ul>'+((fileLinks.length?fileLinks.join(''):'<li>無附件</li>'))+'</ul><h3>簽核歷程及意見</h3><table><thead><tr><th>日期時間</th><th>簽核人</th><th>動作</th><th>簽核意見／補充說明</th></tr></thead><tbody>'+logRows+'</tbody></table><p class="muted">列印時間：'+new Date().toLocaleString('zh-TW')+'</p><script>window.onload=()=>window.print();<\/script></html>');
     win.document.close();
   }
   async function reviewGeneralApproval(id,decision){
@@ -603,7 +621,9 @@
     const allowed=/\.(pdf|jpe?g|png|webp|docx?|xlsx?|txt)$/i;
     if(selected.some(f=>!allowed.test(f.name))){say('generalApprovalMessage','附件格式不支援，請上傳 PDF、圖片、Word、Excel 或 TXT。');return;}
     if(selected.some(f=>f.size>10*1024*1024)){say('generalApprovalMessage','單一附件不可超過 10MB。');return;}
-    const {data:newId,error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount)});
+    const documentNo=$('generalApprovalNo').value;
+    if(!documentNo){say('generalApprovalMessage','請先選擇簽呈單號。');return;}
+    const {data:newId,error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount),p_document_no:documentNo});
     if(error){say('generalApprovalMessage','送出失敗：'+error.message);return;}
     let uploadErrors=[];
     for(const file of selected){
