@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-general-approval-3"></script>
+  <script defer src="./app.js?v=20261229-general-approval-4"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -161,6 +161,7 @@
       <section id="page-generalApprovals" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">GENERAL APPROVAL</p><h3>一般簽核申請</h3><p class="muted">固定流程：申請人 → 部門主管 → 管理者 → 經營管理 → 結案。不同意時可退回上一階段，並須填寫補充說明。</p></div><button class="secondary" id="refreshGeneralApprovals" type="button">重新整理</button></div>
         <div class="panel"><h3>新增簽核申請</h3><form id="generalApprovalForm" class="form-grid">
+          <label>簽呈單號<select id="generalApprovalNo" required><option value="">單號載入中…</option></select></label>
           <label>申請日期<input id="generalApprovalDate" type="date" disabled></label>
           <label>申請人<input id="generalApprovalApplicant" disabled></label>
           <label>部門<input id="generalApprovalDepartment" disabled></label>
