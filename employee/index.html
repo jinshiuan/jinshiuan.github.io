@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-overtime-1"></script>
+  <script defer src="./app.js?v=20261229-overtime-2"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -154,6 +154,7 @@
           </form>
         </div>
         <div class="section-heading"><div><p class="eyebrow">MONTHLY RECORDS</p><h3>每月加班紀錄</h3><p class="muted">員工查看本人、部門主管查看所屬部門、管理者查看全公司；統計只計入已核准時數。</p></div></div>
+        <div class="panel"><h3>人員加班時數合計</h3><p class="muted">依所選月份彙總已核准時數；管理者可查看全公司，部門主管可查看所屬部門。</p><div id="overtimeEmployeeSummary"><p class="muted">載入中…</p></div></div>
         <div id="overtimeList" class="panel"><p class="muted">載入中…</p></div>
       </section>
       <footer>© JINSHIUAN AUTO PARTS LTD. 今絢企業股份有限公司</footer>
