@@ -347,12 +347,42 @@
       return `<div class="attendance-row"><div><b>${esc(person.full_name||r.employee_no)}</b><small>${esc(r.employee_no)}｜${esc(r.department)}</small></div><div><span class="muted">上班</span><b>${taipeiDateTime(r.check_in_at)}</b></div><div><span class="muted">下班</span><b>${taipeiDateTime(r.check_out_at)}</b></div><div><span class="status ${r.check_out_at?'approved':'pending'}">${r.check_out_at?'已完成':'未下班'}</span></div></div>`;
     }).join('')||'<p class="muted">該日期尚無打卡紀錄。</p>';
   }
+  function getPunchLocation() {
+    return new Promise((resolve,reject)=>{
+      if(!navigator.geolocation){reject(new Error('此裝置或瀏覽器不支援 GPS 定位，無法打卡。'));return;}
+      navigator.geolocation.getCurrentPosition(
+        position=>{
+          const {latitude,longitude,accuracy}=position.coords;
+          if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||!Number.isFinite(accuracy)){
+            reject(new Error('無法取得有效 GPS 座標，請確認定位功能後重試。'));return;
+          }
+          resolve({p_latitude:latitude,p_longitude:longitude,p_accuracy:accuracy});
+        },
+        error=>{
+          const messages={
+            1:'您尚未允許定位權限，請在瀏覽器設定允許此網站使用位置後再打卡。',
+            2:'目前無法取得 GPS 位置，請確認裝置定位已開啟並移至訊號較佳處。',
+            3:'GPS 定位逾時，請稍後重試。'
+          };
+          reject(new Error(messages[error.code]||'GPS 定位失敗，無法打卡。'));
+        },
+        {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+      );
+    });
+  }
   async function clockAction(action) {
     const button=$(action==='clock_in'?'clockInButton':'clockOutButton');
     button.disabled=true;
-    const {error}=await client.rpc(action);
-    if(error){alert('打卡失敗：'+error.message);await loadAttendance();return;}
-    await loadAttendance();
+    try {
+      const location=await getPunchLocation();
+      const {error}=await client.rpc(action,location);
+      if(error) throw error;
+      alert(action==='clock_in'?'上班打卡成功。':'下班打卡成功。');
+    } catch(error) {
+      alert('打卡失敗：'+(error.message||'請確認定位權限及公司打卡範圍。'));
+    } finally {
+      await loadAttendance();
+    }
   }
   $('clockInButton').addEventListener('click',()=>clockAction('clock_in'));
   $('clockOutButton').addEventListener('click',()=>clockAction('clock_out'));
