@@ -266,6 +266,20 @@
     $('overtimeCompanyTotal').textContent=profile.role==='admin'?total.toFixed(1):'—';
     $('overtimeMyTotal').textContent=mine.toFixed(1);
     $('overtimeCount').textContent=rows.length+' 筆';
+    const canSeeTeam=profile.role==='admin'||profile.role==='department_manager';
+    const employeeTotals={};
+    approved.forEach(r=>{
+      const key=r.employee_no||r.user_id;
+      if(!employeeTotals[key]) employeeTotals[key]={employee_no:r.employee_no||'',name:r.employee_name||'',department:r.department||'',hours:0,count:0};
+      employeeTotals[key].hours+=Number(r.hours||0);
+      employeeTotals[key].count+=1;
+    });
+    const summaryRows=Object.values(employeeTotals).sort((x,y)=>y.hours-x.hours);
+    $('overtimeEmployeeSummary').innerHTML=canSeeTeam
+      ? (summaryRows.length
+        ? '<div class="table-wrap"><table><thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>本月核准加班合計</th><th>核准筆數</th></tr></thead><tbody>'+summaryRows.map(x=>'<tr><td>'+esc(x.employee_no)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.department)+'</td><td><b>'+x.hours.toFixed(2)+' 小時</b></td><td>'+x.count+'</td></tr>').join('')+'</tbody></table></div>'
+        : '<p class="muted">本月份尚無已核准的加班紀錄。</p>')
+      : '<p class="muted">個人加班合計：'+mine.toFixed(2)+' 小時。</p>';
     $('overtimeList').innerHTML=rows.map(r=>{
       const status={pending_admin:'待管理者核准',approved:'已核准',rejected:'未核准'}[r.status]||r.status;
       const actions=profile.role==='admin'&&r.status==='pending_admin'?'<div class="row-actions"><button class="primary" data-overtime-review="approved" data-id="'+r.id+'">核准</button><button class="danger" data-overtime-review="rejected" data-id="'+r.id+'">不核准</button></div>':'';
