@@ -16,10 +16,13 @@
   const dateText = (s) => s ? new Date(s+'T00:00:00').toLocaleDateString('zh-TW') : '—';
   const dateTimeText = (d,t) => `${dateText(d)}${t ? ' '+String(t).slice(0,5) : ''}`;
   async function loadDelegateOptions() {
-    const {data,error}=await client.from('employee_profiles').select('user_id,employee_no,full_name,department').eq('is_active',true).order('department').order('employee_no');
-    if(error){$('delegateName').innerHTML='<option value="">無法載入代理人名單</option>';return;}
-    const people=(data||[]).filter(p=>p.user_id!==currentUser.id);
-    $('delegateName').innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}｜${esc(p.employee_no||'')}</option>`).join('');
+    const select=$('delegateName');
+    select.innerHTML='<option value="">代理人名單載入中…</option>';
+    const {data,error}=await client.rpc('get_active_leave_delegates');
+    if(error){select.innerHTML='<option value="">代理人名單載入失敗，請重新整理</option>';console.error('代理人名單載入失敗：',error);return;}
+    const people=data||[];
+    select.innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}｜${esc(p.employee_no||'')}</option>`).join('');
+    if(!people.length) select.innerHTML='<option value="">目前沒有其他在職員工</option>';
   }
   const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待經營管理層簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消',cancel_rejected:'取消未核准'}[s]||s);
   const statusClass = (s) => s==='approved'?'approved':s==='rejected'?'rejected':'pending';
