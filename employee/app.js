@@ -531,7 +531,7 @@
     if(error){$('generalApprovalList').textContent='讀取失敗：'+error.message;return;}
     generalApprovalCache=data||[];
     const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id);
-    const inbox=generalApprovalCache.filter(r=>canReviewGeneral(r)||canResubmitGeneral(r));
+    const inbox=generalApprovalCache.filter(r=>r.applicant_user_id!==currentUser.id&&(canReviewGeneral(r)||canResubmitGeneral(r)));
     const renderCard=r=>{
       const stage=generalStageLabel[r.current_stage]||r.current_stage;
       const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
