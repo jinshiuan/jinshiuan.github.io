@@ -28,6 +28,8 @@
 @media(max-width:700px){.attendance-hero{align-items:flex-start;flex-direction:column}.attendance-row{grid-template-columns:1fr 1fr}.attendance-filter{align-items:stretch;flex-direction:column}}
 
 
+.topbar-actions{display:flex;align-items:center;gap:10px}.mobile-logout{display:none;border:1px solid #d5e0da;border-radius:9px;background:#fff;color:#24483e;padding:8px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+
 /* Mobile layout refinement */
 @media (max-width: 600px) {
   html { -webkit-text-size-adjust: 100%; }
