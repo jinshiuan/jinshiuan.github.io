@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261229-attendance-archive-1"></script>
+  <script defer src="./app.js?v=20261229-attendance-archive-2"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -89,6 +89,7 @@
       </section>
 
       <section id="page-attendance" class="page hidden">
+        <div id="attendanceCompanyName" class="eyebrow" style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px">今絢企業股份有限公司</div>
         <div class="section-heading"><div><p class="eyebrow">TIME & ATTENDANCE</p><h3>上下班打卡</h3><p class="muted">打卡時間由系統伺服器記錄，以台灣時間顯示。</p></div></div>
         <div class="attendance-hero panel">
           <div><span class="muted">今日日期</span><h2 id="attendanceToday">—</h2><p id="attendanceStatus" class="muted">載入打卡狀態中…</p></div>
