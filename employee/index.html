@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261230-approval-inbox-both"></script>
+  <script defer src="./app.js?v=20261230-general-approval-detail"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -208,6 +208,11 @@
     </section>
   </main>
 
+  <dialog id="generalApprovalDetailDialog" class="dialog-card wide-dialog">
+    <div class="section-heading"><div><p class="eyebrow">GENERAL APPROVAL DETAIL</p><h2>一般簽核完整表單</h2></div><button type="button" class="secondary" id="closeGeneralApprovalDetail">關閉</button></div>
+    <div id="generalApprovalDetailBody" class="panel">載入中…</div>
+    <div class="dialog-actions"><button type="button" class="secondary" id="generalApprovalDetailPrint">列印簽核單</button><button type="button" class="danger hidden" id="generalApprovalDetailReturn">退回上一關</button><button type="button" class="primary hidden" id="generalApprovalDetailApprove">同意簽核</button></div>
+  </dialog>
   <dialog id="passwordDialog" class="dialog-card">
     <form id="passwordForm">
       <p class="eyebrow">SECURITY</p><h2>首次登入請設定新密碼</h2>
