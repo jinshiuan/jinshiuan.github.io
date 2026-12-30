@@ -27,7 +27,7 @@
     select.innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}</option>`).join('');
     if(!people.length) select.innerHTML='<option value="">目前沒有其他在職員工</option>';
   }
-  const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待經營管理層簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消',cancel_rejected:'取消未核准'}[s]||s);
+  const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待副總經理簽核',pending_chair:'待董事長簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消',cancel_rejected:'取消未核准'}[s]||s);
   const statusClass = (s) => s==='approved'?'approved':s==='rejected'?'rejected':'pending';
   const formatRequest = (r, actions='') => { const shownStatus=r.cancellation_status?.startsWith('pending_cancel_')?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):(r.cancellation_status==='cancelled'?'已取消':r.cancellation_status==='cancel_rejected'?'取消未核准':statusText(r.status)); const canCancel=!['rejected','cancelled'].includes(r.status)&&!['cancelled'].includes(r.cancellation_status)&&!String(r.cancellation_status||'').startsWith('pending_cancel_'); const cancelButton=canCancel?`<button class="danger" data-cancel="${r.id}">取消申請</button>`:''; return `<div class="request-row"><div><b>${esc(r.leave_type)}</b><div class="muted">${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status ${statusClass(r.status)}">${shownStatus}</span></div><div class="row-actions">${actions}${cancelButton}</div></div>`; };
 
@@ -138,8 +138,8 @@
   }
   async function loadApprovals() {
     const isExecutive=['JIN201001','JIN210823'].includes(profile.employee_no);
-    const normalStages=isExecutive?['pending_executive']:(profile.role==='admin'?['pending_supervisor','pending_admin']:['pending_supervisor']);
-    let query=client.from('leave_requests').select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department,employee_no)').or('status.in.(pending_supervisor,pending_admin,pending_executive),cancellation_status.in.(pending_cancel_supervisor,pending_cancel_admin,pending_cancel_executive)').order('created_at');
+    const normalStages=profile.employee_no==='JIN201001'?['pending_executive']:profile.employee_no==='JIN210823'?['pending_chair']:(profile.role==='admin'?['pending_supervisor','pending_admin']:['pending_supervisor']);
+    let query=client.from('leave_requests').select('*, employee_profiles!leave_requests_employee_profile_fk(full_name,department,employee_no)').or('status.in.(pending_supervisor,pending_admin,pending_executive,pending_chair),cancellation_status.in.(pending_cancel_supervisor,pending_cancel_admin,pending_cancel_executive)').order('created_at');
     if(profile.role==='department_manager') query=query.eq('department',profile.department);
     const {data,error}=await query;
     if(error){$('approvalList').textContent='讀取失敗：'+error.message;return;}
