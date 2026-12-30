@@ -71,16 +71,27 @@
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
   async function loadOverview() {
-    const [{data:ledger,error:le},{data:requests,error:re}] = await Promise.all([
+    const now=new Date();
+    const monthStart=new Date(now.getFullYear(),now.getMonth(),1).toLocaleDateString('sv-SE');
+    const monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0).toLocaleDateString('sv-SE');
+    const [{data:ledger,error:le},{data:requests,error:re},{data:overtime,error:oe}] = await Promise.all([
       client.from('leave_ledger').select('hours,entry_type,created_at,note').eq('employee_user_id',currentUser.id),
-      client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false})
+      client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}),
+      client.from('overtime_requests').select('hours,overtime_date,status').eq('user_id',currentUser.id).gte('overtime_date',monthStart).lte('overtime_date',monthEnd)
     ]);
-    if(le||re) throw new Error((le||re).message);
+    if(le||re||oe) throw new Error((le||re||oe).message);
     const balance=(ledger||[]).reduce((n,x)=>n+Number(x.hours),0);
     const used=(ledger||[]).filter(x=>x.entry_type==='deduction').reduce((n,x)=>n+Math.abs(Number(x.hours)),0);
     $('balanceValue').textContent=balance.toFixed(1).replace(/\.0$/,'');
     $('usedValue').textContent=used.toFixed(1).replace(/\.0$/,'');
     $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin','pending_executive'].includes(x.status)).length;
+    const approvedThisMonth=(requests||[]).filter(x=>x.status==='approved'&&x.start_date>=monthStart&&x.start_date<=monthEnd&&x.cancellation_status!=='cancelled');
+    const sumLeave=type=>approvedThisMonth.filter(x=>x.leave_type===type).reduce((n,x)=>n+Number(x.hours||0),0);
+    const sumOvertime=(overtime||[]).filter(x=>x.status==='approved').reduce((n,x)=>n+Number(x.hours||0),0);
+    $('monthlyPersonalLeaveValue').textContent=sumLeave('事假').toFixed(1).replace(/\.0$/,'');
+    $('monthlyCompLeaveValue').textContent=sumLeave('補休').toFixed(1).replace(/\.0$/,'');
+    $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\.0$/,'');
+    $('monthlySummaryTitle').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月個人統計';
     $('recentRequests').innerHTML=(requests||[]).slice(0,5).map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
     const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     const ledgerLabel={grant:'年度給假／補入',deduction:'特休扣抵',adjustment:'人工調整',reversal:'扣抵返還'};
