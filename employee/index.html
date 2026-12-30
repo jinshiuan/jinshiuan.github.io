@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261230-leave-attachments-1"></script>
+  <script defer src="./app.js?v=20261230-monthly-summary-1"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -61,6 +61,12 @@
           <article class="stat-card"><span>特休剩餘時數</span><strong id="balanceValue">—</strong><small>小時</small></article>
           <article class="stat-card"><span>累計已使用特休</span><strong id="usedValue">—</strong><small>小時</small></article>
           <article class="stat-card"><span>待簽核申請</span><strong id="pendingValue">—</strong><small>筆</small></article>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">MONTHLY SUMMARY</p><h3 id="monthlySummaryTitle">當月個人統計</h3><p class="muted">僅統計已核准的當月紀錄。</p></div></div>
+        <div class="stat-grid">
+          <article class="stat-card"><span>當月事假</span><strong id="monthlyPersonalLeaveValue">—</strong><small>小時</small></article>
+          <article class="stat-card"><span>當月加班</span><strong id="monthlyOvertimeValue">—</strong><small>小時</small></article>
+          <article class="stat-card"><span>當月補休</span><strong id="monthlyCompLeaveValue">—</strong><small>小時</small></article>
         </div>
         <div class="section-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h3>最近請假紀錄</h3></div><button class="secondary" data-goto="history">查看全部</button></div>
         <div id="recentRequests" class="panel"><p class="muted">載入中…</p></div>
