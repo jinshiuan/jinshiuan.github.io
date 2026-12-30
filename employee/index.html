@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261230-general-approval-completed"></script>
+  <script defer src="./app.js?v=20261230-approval-inbox-both"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -115,7 +115,10 @@
 
       <section id="page-approvals" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">APPROVAL QUEUE</p><h3>待簽核案件</h3><p class="muted">依您的簽核權限顯示待處理案件。</p></div></div>
+        <div class="section-heading"><div><p class="eyebrow">LEAVE APPROVALS</p><h3>請假／取消請假待簽核</h3></div></div>
         <div id="approvalList" class="panel"><p class="muted">載入中…</p></div>
+        <div class="section-heading"><div><p class="eyebrow">GENERAL APPROVALS</p><h3>一般簽核待辦</h3><p class="muted">一般簽核申請依目前簽核階段及您的權限顯示。</p></div></div>
+        <div id="generalApprovalInboxList" class="panel"><p class="muted">載入中…</p></div>
       </section>
 
       <section id="page-leaveRecords" class="page hidden">
