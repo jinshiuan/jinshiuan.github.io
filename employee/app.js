@@ -906,13 +906,13 @@
     if(error||!user){showLogin();return;}
     currentUser=user;
     await loadProfile();
-    showApp();
     if(profile.role==='admin') {
       client.functions.invoke('manage-employee-status',{body:{sync_inactive_accounts:true}})
         .then(({data,error})=>{if(error||data?.success===false) console.error('停用員工登入封鎖同步未完全成功：',error||data);})
         .catch(err=>console.error('停用員工登入封鎖同步失敗：',err));
     }
     await loadOverview();
+    showApp();
   }
   let activeCheckRunning=false;
   async function verifyActiveSession() {
@@ -948,13 +948,25 @@
     $('toggleLoginPassword').setAttribute('aria-label',visible?'顯示密碼':'隱藏密碼');
   });
   $('loginForm').addEventListener('submit',async e=>{
-    e.preventDefault();say('loginMessage','登入中…');
-    const employeeNo=$('loginId').value.trim();
-    const email=employeeNo.toLowerCase()+'@jinshiuan.local';
-    const password=$('loginPassword').value;
-    const {error}=await client.auth.signInWithPassword({email,password});
-    if(error){say('loginMessage','登入驗證失敗：'+error.message);return;}
-    try{await enterSession();}catch(err){say('loginMessage',err.message);await client.auth.signOut();}
+    e.preventDefault();
+    const submitButton=$('loginForm').querySelector('button[type="submit"]');
+    submitButton.disabled=true;
+    say('loginMessage','登入中…');
+    try {
+      const employeeNo=$('loginId').value.trim();
+      const email=employeeNo.toLowerCase()+'@jinshiuan.local';
+      const password=$('loginPassword').value;
+      const {error}=await client.auth.signInWithPassword({email,password});
+      if(error){say('loginMessage','登入驗證失敗：'+error.message);return;}
+      await enterSession();
+    } catch(err) {
+      try { await client.auth.signOut({scope:'local'}); } catch(signOutError) { console.warn('清除登入狀態失敗：',signOutError); }
+      showLogin();
+      say('loginMessage','登入後載入失敗：'+(err?.message||'未知錯誤')+'。請將此訊息提供給管理者。');
+      console.error('登入後初始化失敗：',err);
+    } finally {
+      submitButton.disabled=false;
+    }
   });
   $('logoutButton').addEventListener('click',()=>client.auth.signOut());
   $('mobileLogoutButton').addEventListener('click',()=>client.auth.signOut());
