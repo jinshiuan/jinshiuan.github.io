@@ -813,6 +813,11 @@
     currentUser=user;
     await loadProfile();
     showApp();
+    if(profile.role==='admin') {
+      client.functions.invoke('manage-employee-status',{body:{sync_inactive_accounts:true}})
+        .then(({data,error})=>{if(error||data?.success===false) console.error('停用員工登入封鎖同步未完全成功：',error||data);})
+        .catch(err=>console.error('停用員工登入封鎖同步失敗：',err));
+    }
     await loadOverview();
   }
   let activeCheckRunning=false;
