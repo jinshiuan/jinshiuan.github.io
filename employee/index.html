@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
-  <script defer src="./app.js?v=20261230-general-approval-tax"></script>
+  <script defer src="./app.js?v=20261230-login-restored"></script>
 </head>
 <body>
   <main id="loginView" class="login-shell">
@@ -195,7 +195,7 @@
           <label>申請類別<select id="generalApprovalCategory" required><option value="">請選擇</option><option>零用金申請</option><option>帳務調整</option><option>客訴</option><option>採購及費用申請</option><option>業務特殊事項</option><option>問題反映／建議</option><option>其他簽核事項</option></select></label>
           <label class="span-2">申請主旨<input id="generalApprovalSubject" required maxlength="160"></label>
           <label class="span-2">詳細內容／申請原因<textarea id="generalApprovalDescription" rows="4" required></textarea></label>
-          <label>申請金額（無金額可留空）<div class="input-prefix-wrap"><span>$</span><input id="generalApprovalAmount" type="number" min="0" step="0.01" placeholder="選填"></div></label><label>稅別<select id="generalApprovalTaxType"><option value="含稅">含稅</option><option value="不含稅">不含稅</option></select></label>
+          <label>申請金額（無金額可留空）<input id="generalApprovalAmount" type="number" min="0" step="0.01" placeholder="選填"></label>
           <label class="span-2">附件上傳（PDF、圖片、Word、Excel；每個檔案上限 10MB）<input id="generalApprovalFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"></label>
           <label class="span-2">證照類上傳（獨立歸檔；PDF、圖片；每個檔案上限 10MB）<input id="generalApprovalCertificates" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
           <div class="span-2 form-actions"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" type="button" id="printGeneralApprovalDraft">列印申請單</button><button class="primary" type="submit" id="submitGeneralApproval">送出簽核</button></div><span id="generalApprovalMessage" class="message"></span></div>
@@ -208,11 +208,6 @@
     </section>
   </main>
 
-  <dialog id="generalApprovalDetailDialog" class="dialog-card wide-dialog">
-    <div class="section-heading"><div><p class="eyebrow">GENERAL APPROVAL DETAIL</p><h2>一般簽核完整表單</h2></div><button type="button" class="secondary" id="closeGeneralApprovalDetail">關閉</button></div>
-    <div id="generalApprovalDetailBody" class="panel">載入中…</div>
-    <div class="dialog-actions"><button type="button" class="secondary" id="generalApprovalDetailPrint">列印簽核單</button><button type="button" class="danger hidden" id="generalApprovalDetailReturn">退回上一關</button><button type="button" class="primary hidden" id="generalApprovalDetailApprove">同意簽核</button></div>
-  </dialog>
   <dialog id="passwordDialog" class="dialog-card">
     <form id="passwordForm">
       <p class="eyebrow">SECURITY</p><h2>首次登入請設定新密碼</h2>
