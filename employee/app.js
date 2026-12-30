@@ -226,6 +226,8 @@
   }
 
   async function loadEmployees() {
+    const syncResult=await client.functions.invoke('manage-employee-status',{body:{sync_inactive_accounts:true}});
+    if(syncResult.error||syncResult.data?.success===false) console.error('停用員工登入封鎖同步未完全成功：',syncResult.error||syncResult.data);
     const {data,error}=await client.from('employee_profiles')
       .select('user_id,employee_no,full_name,job_title,department,hire_date,role,is_active')
       .order('department').order('employee_no');
