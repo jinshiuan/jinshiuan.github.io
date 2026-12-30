@@ -715,8 +715,8 @@
     say('standaloneCertificateMessage','正在上傳…');
     const errors=[];
     for(const file of files){
-      const safeName=file.name.replace(/[^\w.\-\u4e00-\u9fff]/g,'_');
-      const path=currentUser.id+'/'+crypto.randomUUID()+'_'+safeName;
+      const extension=(file.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'bin';
+      const path=currentUser.id+'/'+crypto.randomUUID()+'.'+extension;
       const uploaded=await client.storage.from('certificate-archive-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
       if(uploaded.error){errors.push(file.name+'：'+uploaded.error.message);continue;}
       const saved=await client.from('certificate_archive').insert({uploader_user_id:currentUser.id,uploader_employee_no:profile.employee_no,uploader_name:profile.full_name,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size,note:$('standaloneCertificateNote').value.trim()||null});
