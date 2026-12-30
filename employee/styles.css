@@ -118,3 +118,15 @@
 .amount-affix-wrap .amount-prefix,.amount-affix-wrap .amount-suffix{flex:0 0 auto;color:#36564c;font-weight:650;white-space:nowrap}
 .amount-affix-wrap input{flex:1;min-width:0;width:0;border:0!important;box-shadow:none!important;padding:12px 0;background:transparent}
 .amount-affix-wrap input:focus{outline:none}
+
+/* Annual leave entitlement reminders */
+.leave-reminder-panel{margin:0 0 20px;padding:18px;border:1px solid #dce8e2;border-radius:14px;background:#f8fbf9}
+.leave-reminder-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.leave-reminder-heading b{display:block;font-size:16px;color:#1e4f40}
+.leave-reminder-heading small{display:block;margin-top:4px;color:#718078}
+.leave-reminder-heading strong{color:#1e4f40;white-space:nowrap}
+.leave-reminder-panel .table-wrap{overflow-x:auto}
+.leave-reminder-panel table{width:100%;border-collapse:collapse;white-space:nowrap}
+.leave-reminder-panel th,.leave-reminder-panel td{padding:10px 12px;border-bottom:1px solid #e4ece7;text-align:left}
+.leave-reminder-panel th{font-size:12px;color:#68776f;font-weight:650}
+.leave-reminder-panel td small{display:block;color:#718078;margin-top:3px}
