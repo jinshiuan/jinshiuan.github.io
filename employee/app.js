@@ -78,7 +78,9 @@
     const monthSelect=$('monthlySummaryMonth');
     if(!yearSelect.options.length) {
       const currentYear=now.getFullYear();
-      yearSelect.innerHTML=Array.from({length:currentYear-2019},(_,i)=>2020+i)
+      const firstYear=2026;
+      const lastYear=Math.max(currentYear+10,2031);
+      yearSelect.innerHTML=Array.from({length:lastYear-firstYear+1},(_,i)=>firstYear+i)
         .map(year=>'<option value="'+year+'">'+year+' 年</option>').join('');
       monthSelect.innerHTML=Array.from({length:12},(_,i)=>i+1)
         .map(month=>'<option value="'+month+'">'+month+' 月</option>').join('');
