@@ -918,8 +918,8 @@
     if(error){say('generalApprovalMessage','送出失敗：'+error.message);return;}
     let uploadErrors=[];
     for(const file of selected){
-      const safeName=file.name.replace(/[^\w.\-\u4e00-\u9fff]/g,'_');
-      const path=newId+'/'+crypto.randomUUID()+'_'+safeName;
+      const extension=(file.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'bin';
+      const path=newId+'/'+crypto.randomUUID()+'.'+extension;
       const uploaded=await client.storage.from('general-approval-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
       if(uploaded.error){uploadErrors.push(file.name+'：'+uploaded.error.message);continue;}
       const meta=await client.from('general_approval_attachments').insert({request_id:newId,uploader_user_id:currentUser.id,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size});
