@@ -100,9 +100,9 @@
     const sumOvertime=monthlySummaryOvertime.filter(x=>
       x.status==='approved' && x.overtime_date>=monthStart && x.overtime_date<=monthEnd
     ).reduce((n,x)=>n+Number(x.hours||0),0);
-    $('monthlyPersonalLeaveValue').textContent=sumLeave('事假').toFixed(1).replace(/\\.0$/,'');
-    $('monthlyCompLeaveValue').textContent=sumLeave('補休').toFixed(1).replace(/\\.0$/,'');
-    $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\\.0$/,'');
+    $('monthlyPersonalLeaveValue').textContent=sumLeave('事假').toFixed(1).replace(/\.0$/,'');
+    $('monthlyCompLeaveValue').textContent=sumLeave('補休').toFixed(1).replace(/\.0$/,'');
+    $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\.0$/,'');
     $('monthlySummaryTitle').textContent=year+'年'+month+'月個人統計';
   }
   async function loadOverview() {
@@ -118,8 +118,8 @@
     renderMonthlyPersonalSummary();
     const balance=(ledger||[]).reduce((n,x)=>n+Number(x.hours),0);
     const used=(ledger||[]).filter(x=>x.entry_type==='deduction').reduce((n,x)=>n+Math.abs(Number(x.hours)),0);
-    $('balanceValue').textContent=balance.toFixed(1).replace(/\\.0$/,'');
-    $('usedValue').textContent=used.toFixed(1).replace(/\\.0$/,'');
+    $('balanceValue').textContent=balance.toFixed(1).replace(/\.0$/,'');
+    $('usedValue').textContent=used.toFixed(1).replace(/\.0$/,'');
     $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin','pending_executive'].includes(x.status)).length;
     $('recentRequests').innerHTML=(requests||[]).slice(0,5).map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
     const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
@@ -268,14 +268,14 @@
     const active=(people||[]).filter(p=>p.is_active);
     const activeTotal=active.reduce((sum,p)=>sum+(totals[p.user_id]||0),0);
     $('leaveBalanceCount').textContent='在職員工 '+active.length+' 位';
-    $('leaveBalanceTotal').textContent=activeTotal.toFixed(1).replace(/\\.0$/,'');
+    $('leaveBalanceTotal').textContent=activeTotal.toFixed(1).replace(/\.0$/,'');
     $('leaveBalanceList').innerHTML=`
       <div class="employee-toolbar"><span class="muted">餘額依特休異動紀錄加總，包含年度給假、扣抵、調整及返還。</span><div><label style="display:inline-flex;align-items:center;gap:7px;margin:0 12px 0 0;font-weight:500"><input id="showInactiveLeaveBalances" type="checkbox" style="width:auto" ${includeInactiveLeaveBalances?'checked':''}>顯示停用員工</label><button class="secondary" id="refreshLeaveBalance" type="button">重新統計</button></div></div>
       <div class="employee-table-wrap"><table class="employee-table">
         <thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>目前剩餘特休</th><th>在職狀態</th></tr></thead>
         <tbody>${(people||[]).filter(p=>includeInactiveLeaveBalances||p.is_active).map(p=>`<tr>
           <td>${esc(p.employee_no)}</td><td><b>${esc(p.full_name)}</b></td><td>${esc(p.department||'—')}</td>
-          <td><b>${(totals[p.user_id]||0).toFixed(1).replace(/\\.0$/,'')} 小時</b></td>
+          <td><b>${(totals[p.user_id]||0).toFixed(1).replace(/\.0$/,'')} 小時</b></td>
           <td><span class="status ${p.is_active?'approved':'rejected'}">${p.is_active?'在職':'停用'}</span></td>
         </tr>`).join('')}</tbody>
       </table></div>`;
