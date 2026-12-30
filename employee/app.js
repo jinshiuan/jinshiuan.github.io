@@ -868,7 +868,7 @@
     if(certificates.some(f=>f.size>10*1024*1024)){say('generalApprovalMessage','單一證照檔案不可超過 10MB。');return;}
     const documentNo=$('generalApprovalNo').value;
     if(!documentNo){say('generalApprovalMessage','請先選擇簽呈單號。');return;}
-    const {data:newId,error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount),p_document_no:documentNo});
+    const {data:newId,error}=await client.rpc('create_general_approval',{p_category:$('generalApprovalCategory').value,p_subject:$('generalApprovalSubject').value.trim(),p_description:$('generalApprovalDescription').value.trim(),p_amount:amount===''?null:Number(amount),p_document_no:documentNo,p_tax_type:$('generalApprovalTaxType').value});
     if(error){say('generalApprovalMessage','送出失敗：'+error.message);return;}
     let uploadErrors=[];
     for(const file of selected){
