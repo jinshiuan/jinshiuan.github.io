@@ -111,3 +111,10 @@
   .stat-card { padding: 10px; }
   .stat-card strong { font-size: 21px; }
 }
+
+/* General approval amount: keep currency symbol and unit attached to the input. */
+.amount-affix-wrap{display:flex;align-items:center;gap:8px;width:100%;min-width:0;border:1px solid #dce4df;border-radius:10px;padding:0 13px;background:#fff;color:#24342f}
+.amount-affix-wrap:focus-within{border-color:#367b68;box-shadow:0 0 0 3px #367b681a}
+.amount-affix-wrap .amount-prefix,.amount-affix-wrap .amount-suffix{flex:0 0 auto;color:#36564c;font-weight:650;white-space:nowrap}
+.amount-affix-wrap input{flex:1;min-width:0;width:0;border:0!important;box-shadow:none!important;padding:12px 0;background:transparent}
+.amount-affix-wrap input:focus{outline:none}
