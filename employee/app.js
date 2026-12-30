@@ -41,7 +41,7 @@
     $('pageTitle').textContent=titles[page]||'總覽';
     if(page==='history') loadRequests();
     if(page==='attendance') loadAttendance();
-    if(page==='approvals') loadApprovals();
+    if(page==='approvals'){ loadApprovals(); loadGeneralApprovalInbox(); }
     if(page==='leaveRecords') loadAllLeaveRecords();
     if(page==='employees') loadEmployees();
     if(page==='leaveBalance') loadLeaveBalanceStats();
@@ -153,6 +153,23 @@
     $('approvalList').innerHTML=requestsCache.map(r=>{const cancelling=String(r.cancellation_status||'').startsWith('pending_cancel_');const label=cancelling?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):statusText(r.status);return `<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div><div class="muted">${esc(cancelling?'取消原因：'+(r.cancellation_reason||''):r.reason||'')}</div><div class="muted leave-files" data-leave-files="${r.id}">附件載入中…</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${label}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`;}).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
     $('approvalList').querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>openReview(b.dataset.review)));
     $('approvalList').querySelectorAll('[data-leave-files]').forEach(el=>loadLeaveAttachmentLinks(el,el.dataset.leaveFiles));
+  }
+
+  async function loadGeneralApprovalInbox(){
+    const target=$('generalApprovalInboxList');
+    if(!target)return;
+    target.innerHTML='<p class="muted">一般簽核待辦載入中…</p>';
+    const {data,error}=await client.from('general_approvals').select('*').eq('status','pending').order('created_at',{ascending:false});
+    if(error){target.textContent='一般簽核待辦讀取失敗：'+error.message;return;}
+    const rows=(data||[]).filter(r=>canReviewGeneral(r));
+    generalApprovalCache=data||[];
+    target.innerHTML=rows.map(r=>{
+      const stage=generalStageLabel[r.current_stage]||r.current_stage;
+      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status pending">待簽核</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回上一關</button></div></article>';
+    }).join('')||'<p class="muted">目前沒有一般簽核待辦。</p>';
+    target.querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
+    target.querySelectorAll('[data-general-approve]').forEach(b=>b.addEventListener('click',()=>reviewGeneralApproval(b.dataset.generalApprove,'approved')));
+    target.querySelectorAll('[data-general-return]').forEach(b=>b.addEventListener('click',()=>reviewGeneralApproval(b.dataset.generalReturn,'returned')));
   }
 
   async function loadLeaveAttachmentLinks(root, requestId=null) {
@@ -817,7 +834,7 @@
     if(!note.trim()){alert('請填寫簽核意見／退回原因。');return;}
     const {error}=await client.rpc('review_general_approval',{p_request_id:id,p_decision:decision,p_note:note.trim()});
     if(error){alert('簽核處理失敗：'+error.message);return;}
-    await loadGeneralApprovals();alert(decision==='approved'?'已完成本階段簽核。':'已退回上一階段，並保留退回說明。');
+    await Promise.all([loadGeneralApprovals(),loadGeneralApprovalInbox()]);alert(decision==='approved'?'已完成本階段簽核。':'已退回上一階段，並保留退回說明。');
   }
   async function resubmitGeneralApproval(id){
     const desc=$('general-resubmit-'+id).value.trim();
