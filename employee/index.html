@@ -79,6 +79,7 @@
           <label>結束時間<input id="endTime" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM（例如 17:30）" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required></label>
           <label class="span-2">請假事由<textarea id="leaveReason" rows="3" required placeholder="請簡要填寫請假原因"></textarea></label>
           <label class="span-2">職務代理人（選填）<select id="delegateName"><option value="">載入代理人名單中…</option></select></label>
+          <label class="span-2">請假證明／附件（選填，可多選；PDF、JPG、PNG、WebP，每個檔案上限 10MB）<input id="leaveAttachments" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
           <div class="span-2 form-actions"><p id="applyMessage" class="message"></p><button class="primary" type="submit">送出申請</button></div>
         </form>
       </section>
@@ -212,6 +213,7 @@
     <form id="reviewForm">
       <p class="eyebrow">REVIEW REQUEST</p><h2 id="reviewTitle">簽核</h2>
       <input id="reviewRequestId" type="hidden">
+      <div id="reviewLeaveAttachments" class="panel"><b>請假證明／附件</b><div class="muted">附件載入中…</div></div>
       <label>簽核備註<textarea id="reviewNote" rows="3"></textarea></label>
       <div class="dialog-actions"><button type="button" class="secondary" id="cancelReview">取消</button><button type="button" class="danger" id="rejectReview">退回</button><button type="submit" class="primary" id="approveReview">核准</button></div>
       <p id="reviewMessage" class="message"></p>
