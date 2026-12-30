@@ -302,6 +302,51 @@
     $('showInactiveLeaveBalances').addEventListener('change',e=>{includeInactiveLeaveBalances=e.target.checked;loadLeaveBalanceStats();});
   }
 
+  function dateKeyUTC(date) {
+    return date.getUTCFullYear()+'-'+String(date.getUTCMonth()+1).padStart(2,'0')+'-'+String(date.getUTCDate()).padStart(2,'0');
+  }
+  function addMonthsClamped(dateString,months) {
+    const [year,month,day]=dateString.split('-').map(Number);
+    const target=new Date(Date.UTC(year,month-1+months,1));
+    const lastDay=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
+    target.setUTCDate(Math.min(day,lastDay));
+    return dateKeyUTC(target);
+  }
+  function leaveEntitlementMilestones() {
+    const milestones=[{months:6,days:3,label:'滿 6 個月'},{months:12,days:7,label:'滿 1 年'}];
+    for(let years=2;years<=24;years++) {
+      let days=years===2?10:(years<5?14:(years<10?15:Math.min(30,15+(years-9))));
+      milestones.push({months:years*12,days,label:'滿 '+years+' 年'});
+    }
+    return milestones;
+  }
+  function renderUpcomingLeaveReminders(people) {
+    const today=taipeiDate();
+    const todayUtc=new Date(today+'T00:00:00Z');
+    const until=new Date(todayUtc.getTime()+30*86400000);
+    const untilKey=dateKeyUTC(until);
+    const milestones=leaveEntitlementMilestones();
+    const rows=[];
+    (people||[]).filter(p=>p.is_active&&p.hire_date).forEach(person=>{
+      milestones.forEach(m=>{
+        const due=addMonthsClamped(person.hire_date,m.months);
+        if(due<today||due>untilKey) return;
+        const dueDate=new Date(due+'T00:00:00Z');
+        const daysLeft=Math.round((dueDate-todayUtc)/86400000);
+        rows.push({person,due,daysLeft,m});
+      });
+    });
+    rows.sort((a,b)=>a.due.localeCompare(b.due)||String(a.person.employee_no).localeCompare(String(b.person.employee_no)));
+    if(!rows.length) return '<section class="leave-reminder-panel"><div class="leave-reminder-heading"><div><b>特休即將增加提醒</b><small>提前 30 天提醒管理者</small></div></div><p class="muted">未來 30 天內沒有員工即將達到特休年資給假條件。</p></section>';
+    return '<section class="leave-reminder-panel"><div class="leave-reminder-heading"><div><b>特休即將增加提醒</b><small>提前 30 天提醒管理者｜僅提醒，不會自動增加特休時數</small></div><strong>'+rows.length+' 筆</strong></div><div class="table-wrap"><table><thead><tr><th>員工編號／姓名</th><th>部門</th><th>到職日</th><th>預計滿期日</th><th>年資</th><th>年度特休</th><th>提醒</th></tr></thead><tbody>'+rows.map(x=>{
+      const p=x.person;
+      const dueText=x.due.replace(/-/g,'/');
+      const hireText=String(p.hire_date).replace(/-/g,'/');
+      const reminder=x.daysLeft===0?'今天滿期':'還有 '+x.daysLeft+' 天';
+      return '<tr><td><b>'+esc(p.employee_no)+'</b><small>'+esc(p.full_name)+'</small></td><td>'+esc(p.department||'—')+'</td><td>'+hireText+'</td><td>'+dueText+'</td><td>'+x.m.label+'</td><td><b>'+x.m.days+' 日／'+(x.m.days*8)+' 小時</b></td><td><span class="status '+(x.daysLeft<=7?'pending':'approved')+'">'+reminder+'</span></td></tr>';
+    }).join('')+'</tbody></table></div></section>';
+  }
+
   async function loadEmployees() {
     const syncResult=await client.functions.invoke('manage-employee-status',{body:{sync_inactive_accounts:true}});
     if(syncResult.error||syncResult.data?.success===false) console.error('停用員工登入封鎖同步未完全成功：',syncResult.error||syncResult.data);
@@ -318,6 +363,7 @@
     const totals={};
     (ledger||[]).forEach(x=>totals[x.employee_user_id]=(totals[x.employee_user_id]||0)+Number(x.hours));
     $('employeeList').innerHTML=`
+      ${renderUpcomingLeaveReminders(employeeCache)}
       <div class="employee-toolbar"><span class="muted">共 ${employeeCache.length} 位員工｜特休餘額依異動紀錄加總</span><button class="primary" id="addEmployeeButton">＋ 新增員工</button></div>
       <div class="employee-table-wrap"><table class="employee-table">
         <thead><tr><th>員工</th><th>部門／職稱</th><th>權限</th><th>特休餘額</th><th>狀態</th><th>管理操作</th></tr></thead>
