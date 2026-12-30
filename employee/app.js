@@ -24,7 +24,7 @@
     const {data,error}=await client.rpc('get_active_leave_delegates');
     if(error){select.innerHTML=`<option value="">代理人名單載入失敗：${esc(error.message||error.code||'請聯絡管理者')}</option>`;console.error('代理人名單載入失敗：',error);return;}
     const people=data||[];
-    select.innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}｜${esc(p.employee_no||'')}</option>`).join('');
+    select.innerHTML='<option value="">請選擇職務代理人（選填）</option>'+people.map(p=>`<option value="${esc(p.full_name)}">${esc(p.full_name)}｜${esc(p.department||'')}</option>`).join('');
     if(!people.length) select.innerHTML='<option value="">目前沒有其他在職員工</option>';
   }
   const statusText = (s) => ({pending_supervisor:'待部門主管簽核',pending_admin:'待管理者確認',pending_executive:'待經營管理層簽核',approved:'已核准',rejected:'未核准',cancelled:'已取消',cancel_rejected:'取消未核准'}[s]||s);
