@@ -187,6 +187,8 @@
     }
   }
 
+    $('generalApprovalList').querySelectorAll('[data-general-upload]').forEach(button=>button.addEventListener('click',()=>document.querySelector('[data-general-upload-input="'+button.dataset.generalUpload+'"]').click()));
+    $('generalApprovalList').querySelectorAll('[data-general-upload-input]').forEach(input=>input.addEventListener('change',()=>uploadGeneralApprovalAttachments(input.dataset.generalUploadInput,[...input.files],input)));
   let allLeaveRecordsCache = [];
   async function loadAllLeaveRecords() {
     if(profile.role!=='admin') { $('allLeaveRecordsList').textContent='僅管理者可查看全公司請假紀錄。'; return; }
@@ -736,6 +738,24 @@
     }
     if(previous&&!used.has(previous))select.value=previous;
   }
+  async function uploadGeneralApprovalAttachments(requestId,files,input){
+    if(!files.length)return;
+    const allowed=/\.(pdf|jpe?g|png|webp|docx?|xlsx?|txt)$/i;
+    const status=document.querySelector('[data-general-upload-status="'+requestId+'"]');
+    const button=document.querySelector('[data-general-upload="'+requestId+'"]');
+    if(files.some(file=>!allowed.test(file.name))){if(status)status.textContent='格式不支援，請選 PDF、圖片、Word、Excel 或 TXT。';input.value='';return;}
+    if(files.some(file=>file.size>10*1024*1024)){if(status)status.textContent='單一附件不可超過 10MB。';input.value='';return;}
+    if(button)button.disabled=true;if(status)status.textContent='附件上傳中…';const errors=[];
+    for(const file of files){
+      const extension=(file.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'bin';
+      const path=requestId+'/'+crypto.randomUUID()+'.'+extension;
+      const uploaded=await client.storage.from('general-approval-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+      if(uploaded.error){errors.push(file.name+'：'+uploaded.error.message);continue;}
+      const meta=await client.from('general_approval_attachments').insert({request_id:requestId,uploader_user_id:currentUser.id,file_name:file.name,storage_path:path,content_type:file.type||null,file_size:file.size,file_category:'general'});
+      if(meta.error){errors.push(file.name+'：附件資料登錄失敗 '+meta.error.message);await client.storage.from('general-approval-files').remove([path]);}
+    }
+    input.value='';if(button)button.disabled=false;if(status)status.textContent=errors.length?'上傳未完成：'+errors.join('；'):'附件已成功補上。';await loadGeneralApprovals();
+  }
   async function loadGeneralApprovals(){
     await loadGeneralApprovalNumbers();
     $('generalApprovalDate').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
@@ -753,7 +773,8 @@
       const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
       const buttons=canReviewGeneral(r)?'<div class="row-actions"><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回上一關</button></div>':'';
       const resubmit=canResubmitGeneral(r)?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
-      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+'$'+Number(r.amount).toLocaleString('zh-TW')+' 元整':'')+'｜稅別：'+esc(r.tax_type||'未註明')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div data-general-files="'+r.id+'">附件載入中…</div><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button></div>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
+      const attachControl=r.applicant_user_id===currentUser.id&&r.status!=='approved'?'<div class="row-actions" style="margin-top:8px"><button class="secondary" type="button" data-general-upload="'+r.id+'">補上附件</button><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt" data-general-upload-input="'+r.id+'" style="max-width:260px"><span class="muted" data-general-upload-status="'+r.id+'">每個檔案上限 10MB</span></div>':'';
+      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+'$'+Number(r.amount).toLocaleString('zh-TW')+' 元整':'')+'｜稅別：'+esc(r.tax_type||'未註明')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div data-general-files="'+r.id+'">附件載入中…</div>'+attachControl+'<div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button></div>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
     };
     $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>')+'<hr><h3>已完成簽核紀錄（'+completed.length+'）</h3><p class="muted">以下為目前帳號依系統權限可查閱的已核准結案案件；可開啟簽核歷程或列印完整簽核單。</p>'+(completed.map(renderCard).join('')||'<p class="muted">目前尚無已完成簽核紀錄。</p>');
     $('generalApprovalList').querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
