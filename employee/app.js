@@ -70,28 +70,57 @@
     $('certificateArchiveManagement').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
-  async function loadOverview() {
+  let monthlySummaryRequests=[];
+  let monthlySummaryOvertime=[];
+  function setupMonthlySummaryFilters() {
     const now=new Date();
-    const monthStart=new Date(now.getFullYear(),now.getMonth(),1).toLocaleDateString('sv-SE');
-    const monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0).toLocaleDateString('sv-SE');
+    const yearSelect=$('monthlySummaryYear');
+    const monthSelect=$('monthlySummaryMonth');
+    if(!yearSelect.options.length) {
+      const currentYear=now.getFullYear();
+      yearSelect.innerHTML=Array.from({length:currentYear-2019},(_,i)=>currentYear-i)
+        .map(year=>'<option value="'+year+'">'+year+' 年</option>').join('');
+      monthSelect.innerHTML=Array.from({length:12},(_,i)=>i+1)
+        .map(month=>'<option value="'+month+'">'+month+' 月</option>').join('');
+    }
+    if(!yearSelect.value) yearSelect.value=String(now.getFullYear());
+    if(!monthSelect.value) monthSelect.value=String(now.getMonth()+1);
+  }
+  function renderMonthlyPersonalSummary() {
+    const year=Number($('monthlySummaryYear').value);
+    const month=Number($('monthlySummaryMonth').value);
+    if(!year||!month) return;
+    const monthStart=year+'-'+String(month).padStart(2,'0')+'-01';
+    const monthEnd=new Date(year,month,0).toLocaleDateString('sv-SE');
+    const approvedInSelectedMonth=monthlySummaryRequests.filter(x=>
+      x.status==='approved' && x.start_date>=monthStart && x.start_date<=monthEnd && x.cancellation_status!=='cancelled'
+    );
+    const sumLeave=type=>approvedInSelectedMonth.filter(x=>x.leave_type===type)
+      .reduce((n,x)=>n+Number(x.hours||0),0);
+    const sumOvertime=monthlySummaryOvertime.filter(x=>
+      x.status==='approved' && x.overtime_date>=monthStart && x.overtime_date<=monthEnd
+    ).reduce((n,x)=>n+Number(x.hours||0),0);
+    $('monthlyPersonalLeaveValue').textContent=sumLeave('事假').toFixed(1).replace(/\\.0$/,'');
+    $('monthlyCompLeaveValue').textContent=sumLeave('補休').toFixed(1).replace(/\\.0$/,'');
+    $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\\.0$/,'');
+    $('monthlySummaryTitle').textContent=year+'年'+month+'月個人統計';
+  }
+  async function loadOverview() {
     const [{data:ledger,error:le},{data:requests,error:re},{data:overtime,error:oe}] = await Promise.all([
       client.from('leave_ledger').select('hours,entry_type,created_at,note').eq('employee_user_id',currentUser.id),
       client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}),
-      client.from('overtime_requests').select('hours,overtime_date,status').eq('user_id',currentUser.id).gte('overtime_date',monthStart).lte('overtime_date',monthEnd)
+      client.from('overtime_requests').select('hours,overtime_date,status').eq('user_id',currentUser.id)
     ]);
     if(le||re||oe) throw new Error((le||re||oe).message);
+    monthlySummaryRequests=requests||[];
+    monthlySummaryOvertime=overtime||[];
+    setupMonthlySummaryFilters();
+    renderMonthlyPersonalSummary();
     const balance=(ledger||[]).reduce((n,x)=>n+Number(x.hours),0);
     const used=(ledger||[]).filter(x=>x.entry_type==='deduction').reduce((n,x)=>n+Math.abs(Number(x.hours)),0);
-    $('balanceValue').textContent=balance.toFixed(1).replace(/\.0$/,'');
-    $('usedValue').textContent=used.toFixed(1).replace(/\.0$/,'');
+    $('balanceValue').textContent=balance.toFixed(1).replace(/\\.0$/,'');
+    $('usedValue').textContent=used.toFixed(1).replace(/\\.0$/,'');
     $('pendingValue').textContent=(requests||[]).filter(x=>['pending_supervisor','pending_admin','pending_executive'].includes(x.status)).length;
-    const approvedThisMonth=(requests||[]).filter(x=>x.status==='approved'&&x.start_date>=monthStart&&x.start_date<=monthEnd&&x.cancellation_status!=='cancelled');
-    const sumLeave=type=>approvedThisMonth.filter(x=>x.leave_type===type).reduce((n,x)=>n+Number(x.hours||0),0);
-    const sumOvertime=(overtime||[]).filter(x=>x.status==='approved').reduce((n,x)=>n+Number(x.hours||0),0);
-    $('monthlyPersonalLeaveValue').textContent=sumLeave('事假').toFixed(1).replace(/\.0$/,'');
-    $('monthlyCompLeaveValue').textContent=sumLeave('補休').toFixed(1).replace(/\.0$/,'');
-    $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\.0$/,'');
-    $('monthlySummaryTitle').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月個人統計';
     $('recentRequests').innerHTML=(requests||[]).slice(0,5).map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
     const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     const ledgerLabel={grant:'年度給假／補入',deduction:'特休扣抵',adjustment:'人工調整',reversal:'扣抵返還'};
@@ -898,6 +927,8 @@
   $('logoutButton').addEventListener('click',()=>client.auth.signOut());
   $('mobileLogoutButton').addEventListener('click',()=>client.auth.signOut());
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)goto(b.dataset.page);});
+  $('monthlySummaryYear').addEventListener('change',renderMonthlyPersonalSummary);
+  $('monthlySummaryMonth').addEventListener('change',renderMonthlyPersonalSummary);
   ['leaveRecordFrom','leaveRecordTo','leaveRecordDepartment','leaveRecordStatus','leaveRecordSearch'].forEach(id=>{
     $(id).addEventListener('input',renderAllLeaveRecords);
     $(id).addEventListener('change',renderAllLeaveRecords);
