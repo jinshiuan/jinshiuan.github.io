@@ -682,7 +682,8 @@
     const {data,error}=await client.from('general_approvals').select('*').order('created_at',{ascending:false});
     if(error){$('generalApprovalList').textContent='讀取失敗：'+error.message;return;}
     generalApprovalCache=data||[];
-    const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id);
+    const completed=generalApprovalCache.filter(r=>r.status==='approved');
+    const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id&&r.status!=='approved');
     const inbox=generalApprovalCache.filter(r=>r.applicant_user_id!==currentUser.id&&(canReviewGeneral(r)||canResubmitGeneral(r)));
     const renderCard=r=>{
       const stage=generalStageLabel[r.current_stage]||r.current_stage;
@@ -691,7 +692,7 @@
       const resubmit=canResubmitGeneral(r)?'<label>補充內容<textarea id="general-resubmit-'+r.id+'" rows="3">'+esc(r.description)+'</textarea></label><button class="primary" data-general-resubmit="'+r.id+'">補充後重新送簽</button>':'';
       return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status '+(r.status==='approved'?'approved':'pending')+'">'+status+'</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+Number(r.amount).toLocaleString('zh-TW')+' 元':'')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div data-general-files="'+r.id+'">附件載入中…</div><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button></div>'+buttons+resubmit+'<details style="margin-top:10px"><summary>查看簽核歷程</summary><div class="muted" data-general-logs="'+r.id+'">載入中…</div></details></article>';
     };
-    $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>');
+    $('generalApprovalList').innerHTML='<h3>待我簽核（'+inbox.length+'）</h3>'+(inbox.map(renderCard).join('')||'<p class="muted">目前沒有待簽核案件。</p>')+'<hr><h3>我的申請（'+own.length+'）</h3>'+(own.map(renderCard).join('')||'<p class="muted">尚無申請紀錄。</p>')+'<hr><h3>已完成簽核紀錄（'+completed.length+'）</h3><p class="muted">以下為目前帳號依系統權限可查閱的已核准結案案件；可開啟簽核歷程或列印完整簽核單。</p>'+(completed.map(renderCard).join('')||'<p class="muted">目前尚無已完成簽核紀錄。</p>');
     $('generalApprovalList').querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
     $('generalApprovalList').querySelectorAll('[data-general-files]').forEach(async el=>{
       const {data,error}=await client.from('general_approval_attachments').select('*').eq('request_id',el.dataset.generalFiles).eq('file_category','general').order('created_at');
