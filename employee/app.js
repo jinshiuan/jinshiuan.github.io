@@ -825,6 +825,18 @@
     if(error){alert('重新送簽失敗：'+error.message);return;}
     await loadGeneralApprovals();alert('已補充並送往下一簽核階段。');
   }
+  function printGeneralApprovalDraft(){
+    const win=window.open('','_blank');
+    if(!win){alert('瀏覽器封鎖了列印視窗，請允許此網站開啟彈出視窗後再試。');return;}
+    const value=id=>$(id).value||'';
+    const amount=value('generalApprovalAmount');
+    const files=[...$('generalApprovalFiles').files].map(f=>f.name);
+    const certificates=[...$('generalApprovalCertificates').files].map(f=>f.name);
+    win.document.open();
+    win.document.write('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>簽核申請預覽</title><style>body{font-family:Arial,"Microsoft JhengHei",sans-serif;color:#222;margin:28px}h1{text-align:center;font-size:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #777;padding:9px;text-align:left;vertical-align:top}th{width:20%;background:#f3f3f3}.content{white-space:pre-wrap;min-height:90px}.muted{color:#555}@media print{body{margin:12mm}}</style><h1>今絢企業股份有限公司<br>一般簽核申請單（送簽前預覽）</h1><table><tr><th>簽呈單號</th><td>'+esc(value('generalApprovalNo'))+'</td><th>申請日期</th><td>'+esc(value('generalApprovalDate'))+'</td></tr><tr><th>申請人</th><td>'+esc(value('generalApprovalApplicant'))+'</td><th>部門</th><td>'+esc(value('generalApprovalDepartment'))+'</td></tr><tr><th>申請類別</th><td>'+esc(value('generalApprovalCategory'))+'</td><th>申請金額</th><td>'+esc(amount?Number(amount).toLocaleString('zh-TW')+' 元':'—')+'</td></tr><tr><th>申請主旨</th><td colspan="3">'+esc(value('generalApprovalSubject'))+'</td></tr><tr><th>詳細內容／申請原因</th><td colspan="3" class="content">'+esc(value('generalApprovalDescription'))+'</td></tr></table><h3>附件清單</h3><ul>'+[...files,...certificates].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p class="muted">列印時間：'+new Date().toLocaleString('zh-TW')+'</p><script>window.onload=()=>window.print();<\\/script></html>');
+    win.document.close();
+  }
+  $('printGeneralApprovalDraft').addEventListener('click',printGeneralApprovalDraft);
   $('generalApprovalForm').addEventListener('submit',async e=>{
     e.preventDefault();say('generalApprovalMessage','送出中…');
     const amount=$('generalApprovalAmount').value;
