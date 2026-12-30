@@ -51,8 +51,9 @@
     if(page==='attendanceArchive') loadAttendanceArchive();
   }
   async function loadProfile() {
-    const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).single();
-    if(error) throw new Error('尚未建立員工資料，請聯絡系統管理者。');
+    const {data,error}=await client.from('employee_profiles').select('*').eq('user_id',currentUser.id).maybeSingle();
+    if(error) throw new Error('無法驗證員工帳號狀態，請重新登入或聯絡系統管理者。');
+    if(!data || data.is_active!==true) throw new Error('此員工帳號目前已停用，無法使用系統；如需恢復請聯絡管理者。');
     profile=data;
     await loadDelegateOptions();
     $('userName').textContent=profile.full_name;
@@ -463,8 +464,16 @@
     if(id===currentUser.id){alert('為避免管理者將自己停用，不能在此操作自己的帳號。');return;}
     const action=e.is_active?'停用':'恢復';
     if(!confirm(`確定要${action}「${e.full_name}」嗎？`))return;
-    const {error}=await client.from('employee_profiles').update({is_active:!e.is_active,updated_at:new Date().toISOString()}).eq('user_id',id);
-    if(error){alert(action+'失敗：'+error.message);return;}
+    const {data,error}=await client.functions.invoke('manage-employee-status',{body:{user_id:id,active:!e.is_active}});
+    if(error){
+      let detail=data?.error||error.message||'未知錯誤';
+      try{const response=error.context;if(response&&typeof response.clone==='function'){const body=await response.clone().json();detail=body?.error||detail;}}catch(_){}
+      alert(action+'失敗：'+detail);
+      await loadEmployees();
+      return;
+    }
+    if(data?.success!==true){alert(action+'失敗：'+(data?.error||'伺服器未確認操作結果'));return;}
+    alert('已'+action+'「'+e.full_name+'」的帳號。'+(!e.is_active?'該員工必須重新登入才能使用系統。':''));
     await loadEmployees();
   }
   $('employeeList').addEventListener('click',e=>{
@@ -806,10 +815,31 @@
     showApp();
     await loadOverview();
   }
+  let activeCheckRunning=false;
+  async function verifyActiveSession() {
+    if(!client||!currentUser||activeCheckRunning)return;
+    activeCheckRunning=true;
+    try {
+      const {data,error}=await client.from('employee_profiles').select('is_active').eq('user_id',currentUser.id).maybeSingle();
+      if(!error && (!data || data.is_active!==true)) {
+        currentUser=null;profile=null;
+        await client.auth.signOut({scope:'local'});
+        showLogin();
+        say('loginMessage','您的員工帳號已停用，系統已停止目前工作階段；如需查詢歷史資料請洽管理者。');
+      }
+    } catch(err) {
+      console.warn('員工帳號狀態驗證暫時失敗：',err);
+    } finally {
+      activeCheckRunning=false;
+    }
+  }
   async function init() {
     if(!client){$('loginMessage').textContent='系統尚未完成設定：請在 config.js 填入 Supabase URL 與 anon/publishable key。';$('loginForm').querySelector('button[type="submit"]').disabled=true;return;}
     client.auth.onAuthStateChange((_event,session)=>{if(!session){currentUser=null;profile=null;showLogin();}});
-    try{await enterSession();}catch(e){showLogin();say('loginMessage',e.message);}
+    try{await enterSession();}catch(e){showLogin();say('loginMessage',e.message);await client.auth.signOut({scope:'local'});}
+    window.setInterval(verifyActiveSession,60000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verifyActiveSession();});
+    window.addEventListener('focus',verifyActiveSession);
   }
   $('toggleLoginPassword').addEventListener('click',()=>{
     const field=$('loginPassword');
