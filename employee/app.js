@@ -187,8 +187,6 @@
     }
   }
 
-    $('generalApprovalList').querySelectorAll('[data-general-upload]').forEach(button=>button.addEventListener('click',()=>document.querySelector('[data-general-upload-input="'+button.dataset.generalUpload+'"]').click()));
-    $('generalApprovalList').querySelectorAll('[data-general-upload-input]').forEach(input=>input.addEventListener('change',()=>uploadGeneralApprovalAttachments(input.dataset.generalUploadInput,[...input.files],input)));
   let allLeaveRecordsCache = [];
   async function loadAllLeaveRecords() {
     if(profile.role!=='admin') { $('allLeaveRecordsList').textContent='僅管理者可查看全公司請假紀錄。'; return; }
@@ -796,6 +794,8 @@
       el.textContent=error?'歷程讀取失敗：'+error.message:(data||[]).map(x=>new Date(x.created_at).toLocaleString('zh-TW')+'｜'+x.actor_name+'｜'+({submitted:'提出申請',approved:'同意',returned:'退回',resubmitted:'重新送簽'}[x.action]||x.action)+'｜'+(x.note||'')).join('\n')||'尚無歷程';
       el.style.whiteSpace='pre-wrap';
     });
+    $('generalApprovalList').querySelectorAll('[data-general-upload]').forEach(button=>button.addEventListener('click',()=>document.querySelector('[data-general-upload-input="'+button.dataset.generalUpload+'"]').click()));
+    $('generalApprovalList').querySelectorAll('[data-general-upload-input]').forEach(input=>input.addEventListener('change',()=>uploadGeneralApprovalAttachments(input.dataset.generalUploadInput,[...input.files],input)));
   }
   async function printGeneralApproval(id){
     const win=window.open('','_blank');
