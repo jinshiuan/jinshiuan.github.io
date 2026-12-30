@@ -90,8 +90,9 @@
     const {data,error}=await client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
     if(error){$('historyList').textContent=error.message;return;}
     requestsCache=data||[];
-    $('historyList').innerHTML=requestsCache.map(r=>formatRequest(r)).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
+    $('historyList').innerHTML=requestsCache.map(r=>formatRequest(r)+`<div class="muted leave-files" data-leave-files="${r.id}">附件載入中…</div>`).join('')||'<p class="muted">目前沒有請假紀錄。</p>';
     $('historyList').querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',()=>requestCancellation(b.dataset.cancel)));
+    loadLeaveAttachmentLinks($('historyList'));
   }
   async function loadApprovals() {
     const isExecutive=['JIN201001','JIN210823'].includes(profile.employee_no);
@@ -107,8 +108,24 @@
       if(c==='pending_cancel_executive') return isExecutive;
       return normalStages.includes(r.status);
     });
-    $('approvalList').innerHTML=requestsCache.map(r=>{const cancelling=String(r.cancellation_status||'').startsWith('pending_cancel_');const label=cancelling?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):statusText(r.status);return `<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div><div class="muted">${esc(cancelling?'取消原因：'+(r.cancellation_reason||''):r.reason||'')}</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${label}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`;}).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
+    $('approvalList').innerHTML=requestsCache.map(r=>{const cancelling=String(r.cancellation_status||'').startsWith('pending_cancel_');const label=cancelling?({pending_cancel_supervisor:'待主管簽核取消',pending_cancel_admin:'待管理者簽核取消',pending_cancel_executive:'待經營管理層簽核取消'}[r.cancellation_status]):statusText(r.status);return `<div class="request-row"><div><b>${esc(r.employee_profiles?.full_name||'員工')}</b><div class="muted">${esc(r.leave_type)}｜${dateTimeText(r.start_date,r.start_time)} ～ ${dateTimeText(r.end_date,r.end_time)}</div><div class="muted">${esc(cancelling?'取消原因：'+(r.cancellation_reason||''):r.reason||'')}</div><div class="muted leave-files" data-leave-files="${r.id}">附件載入中…</div></div><div>${esc(r.hours)} 小時</div><div><span class="status pending">${label}</span></div><div class="row-actions"><button class="secondary" data-review="${r.id}">檢視／簽核</button></div></div>`;}).join('')||'<p class="muted">目前沒有待簽核案件。</p>';
     $('approvalList').querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>openReview(b.dataset.review)));
+    $('approvalList').querySelectorAll('[data-leave-files]').forEach(el=>loadLeaveAttachmentLinks(el,el.dataset.leaveFiles));
+  }
+
+  async function loadLeaveAttachmentLinks(root, requestId=null) {
+    const targets=requestId?[root]:Array.from(root.querySelectorAll('[data-leave-files]'));
+    for(const target of targets){
+      const id=requestId||target.dataset.leaveFiles;
+      const {data,error}=await client.from('leave_request_attachments').select('file_name,storage_path').eq('request_id',id).order('created_at');
+      if(error){target.textContent='附件讀取失敗';continue;}
+      if(!data?.length){target.textContent='附件：無';continue;}
+      const links=await Promise.all(data.map(async file=>{
+        const {data:signed,error:signError}=await client.storage.from('leave-request-files').createSignedUrl(file.storage_path,3600);
+        return signError?esc(file.file_name)+'（無法開啟）':'<a target="_blank" rel="noopener" href="'+esc(signed.signedUrl)+'">'+esc(file.file_name)+'</a>';
+      }));
+      target.innerHTML='附件：'+links.join('、');
+    }
   }
 
   let allLeaveRecordsCache = [];
@@ -190,8 +207,9 @@
     $('allLeaveRecordsCount').textContent='共 '+rows.length+' 筆（全部 '+allLeaveRecordsCache.length+' 筆）';
     $('allLeaveRecordsList').innerHTML=rows.map(r=>{
       const p=r.employee_profiles||{};
-      return '<div class="request-row"><div><b>'+esc(p.full_name||'員工')+'（'+esc(p.employee_no||r.employee_no||'')+'）</b><div class="muted">'+esc(p.department||r.department||'')+'｜'+esc(r.leave_type)+'</div><div class="muted">'+dateText(r.start_date)+' ～ '+dateText(r.end_date)+'</div></div><div>'+esc(r.hours)+' 小時</div><div><span class="status '+statusClass(r.status)+'">'+statusText(r.status)+'</span><div class="muted">'+esc(r.reason||'')+'</div></div><div class="muted">申請：'+(r.created_at?new Date(r.created_at).toLocaleDateString('zh-TW'):'—')+'</div></div>';
+      return '<div class="request-row"><div><b>'+esc(p.full_name||'員工')+'（'+esc(p.employee_no||r.employee_no||'')+'）</b><div class="muted">'+esc(p.department||r.department||'')+'｜'+esc(r.leave_type)+'</div><div class="muted">'+dateText(r.start_date)+' ～ '+dateText(r.end_date)+'</div><div class="muted leave-files" data-leave-files="'+r.id+'">附件載入中…</div></div><div>'+esc(r.hours)+' 小時</div><div><span class="status '+statusClass(r.status)+'">'+statusText(r.status)+'</span><div class="muted">'+esc(r.reason||'')+'</div></div><div class="muted">申請：'+(r.created_at?new Date(r.created_at).toLocaleDateString('zh-TW'):'—')+'</div></div>';
     }).join('')||'<p class="muted">沒有符合條件的請假紀錄。</p>';
+    loadLeaveAttachmentLinks($('allLeaveRecordsList'));
   }
 
   async function loadLeaveBalanceStats() {
@@ -565,6 +583,8 @@
     $('reviewRequestId').value=id;
     $('reviewTitle').textContent=(data.employee_profiles?.full_name||'員工')+'｜'+data.leave_type+'｜'+data.hours+' 小時'+(reviewingCancellation?'｜取消申請':'');
     $('reviewNote').value='';
+    const attachmentBox=$('reviewLeaveAttachments');
+    if(attachmentBox){attachmentBox.innerHTML='<span class="muted">附件載入中…</span>';loadLeaveAttachmentLinks(attachmentBox,id);}
     $('reviewDialog').showModal();
   }
   async function submitReview(decision) {
@@ -889,9 +909,25 @@
       if(error){say('applyMessage','無法確認特休餘額：'+error.message);return;}
       if(Number(balance)<payload.hours){say('applyMessage','特休時數不足，請確認目前餘額。');return;}
     }
-    const {error}=await client.from('leave_requests').insert(payload);
+    const {data:created,error}=await client.from('leave_requests').insert(payload).select('id').single();
     if(error){say('applyMessage','送出失敗：'+error.message);return;}
-    $('leaveForm').reset();say('applyMessage','申請已送出，請等待簽核。',true);await loadOverview();
+    const selectedFiles=Array.from($('leaveAttachments').files||[]);
+    let uploadErrors=[];
+    for(const file of selectedFiles){
+      if(file.size>10485760){uploadErrors.push(file.name+'：超過10MB');continue;}
+      const allowed=['application/pdf','image/jpeg','image/png','image/webp'];
+      if(!allowed.includes(file.type)){uploadErrors.push(file.name+'：格式不支援');continue;}
+      const safeName=file.name.replace(/[^\\w.\\-\\u4e00-\\u9fff]/g,'_');
+      const path=currentUser.id+'/'+created.id+'/'+crypto.randomUUID()+'_'+safeName;
+      const {error:upErr}=await client.storage.from('leave-request-files').upload(path,file,{contentType:file.type,upsert:false});
+      if(upErr){uploadErrors.push(file.name+'：上傳失敗 '+upErr.message);continue;}
+      const {error:metaErr}=await client.from('leave_request_attachments').insert({request_id:created.id,uploaded_by:currentUser.id,file_name:file.name,storage_path:path,mime_type:file.type,file_size:file.size});
+      if(metaErr){uploadErrors.push(file.name+'：附件資料登錄失敗 '+metaErr.message);}
+    }
+    $('leaveForm').reset();
+    if(uploadErrors.length){say('applyMessage','請假申請已送出，但部分附件未完成：'+uploadErrors.join('；')+'。請至「我的紀錄」確認並聯絡管理者補件。');}
+    else say('applyMessage','申請已送出'+(selectedFiles.length?'，附件已一併上傳':'')+'，請等待簽核。',true);
+    await loadOverview();
   });
   $('passwordForm').addEventListener('submit',async e=>{
     e.preventDefault();
