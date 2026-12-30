@@ -165,7 +165,7 @@
     generalApprovalCache=data||[];
     target.innerHTML=rows.map(r=>{
       const stage=generalStageLabel[r.current_stage]||r.current_stage;
-      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status pending">待簽核</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+'$'+Number(r.amount).toLocaleString('zh-TW')+' 元整':'')+'｜稅別：'+esc(r.tax_type||'未註明')+'</div><p style="white-space:pre-wrap">'+esc(r.description)+'</p><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回申請人修改</button></div></article>';
+      return '<article class="request-row" style="display:block;margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>'+esc(r.document_no||'未編號')+'｜'+esc(r.subject)+'</b><span class="status pending">待簽核</span></div><div class="muted">'+esc(r.applicant_name)+'｜'+esc(r.department)+'｜'+esc(r.category)+'｜'+new Date(r.created_at).toLocaleString('zh-TW')+'</div><div>目前階段：'+stage+(r.amount!==null?'｜金額：'+'$'+Number(r.amount).toLocaleString('zh-TW')+' 元整':'')+'｜稅別：'+esc(r.tax_type||'未註明')+'</div>'+progressMarkup(r)+'<p style="white-space:pre-wrap">'+esc(r.description)+'</p><div class="row-actions"><button class="secondary" data-general-print="'+r.id+'">列印簽核單</button><button class="primary" data-general-approve="'+r.id+'">同意</button><button class="danger" data-general-return="'+r.id+'">退回申請人修改</button></div></article>';
     }).join('')||'<p class="muted">目前沒有一般簽核待辦。</p>';
     target.querySelectorAll('[data-general-print]').forEach(b=>b.addEventListener('click',()=>printGeneralApproval(b.dataset.generalPrint)));
     target.querySelectorAll('[data-general-approve]').forEach(b=>b.addEventListener('click',()=>reviewGeneralApproval(b.dataset.generalApprove,'approved')));
@@ -763,6 +763,26 @@
     const completed=generalApprovalCache.filter(r=>r.status==='approved');
     const own=generalApprovalCache.filter(r=>r.applicant_user_id===currentUser.id&&r.status!=='approved');
     const inbox=generalApprovalCache.filter(r=>r.applicant_user_id!==currentUser.id&&(canReviewGeneral(r)||canResubmitGeneral(r)));
+    const applicantIds=[...new Set(generalApprovalCache.map(r=>r.applicant_user_id).filter(Boolean))];
+    let applicantRoles={};
+    if(applicantIds.length){
+      const roleResult=await client.from('employee_profiles').select('user_id,role').in('user_id',applicantIds);
+      if(!roleResult.error) applicantRoles=Object.fromEntries((roleResult.data||[]).map(x=>[x.user_id,x.role]));
+    }
+    const progressMarkup=r=>{
+      const managerApplicant=applicantRoles[r.applicant_user_id]==='admin';
+      const steps=managerApplicant
+        ?[{key:'executive_vp',label:'副總經理'},{key:'executive_chair',label:'董事長'}]
+        :[{key:'supervisor',label:'部門主管'},{key:'admin',label:'管理者'},{key:'executive_vp',label:'副總經理'},{key:'executive_chair',label:'董事長'}];
+      const current=steps.findIndex(x=>x.key===r.current_stage);
+      const returned=r.status==='returned'&&r.current_stage==='applicant';
+      return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0;padding:10px;background:var(--surface,#f5f6f7);border-radius:8px"><b style="margin-right:4px">簽核進度：</b>'+steps.map((step,i)=>{
+        const done=r.status==='approved'||(!returned&&current>=0&&i<current);
+        const active=!returned&&r.status==='pending'&&i===current;
+        const style=done?'background:#e5f5e9;color:#176b35;border:1px solid #9bd2aa':active?'background:#fff3d6;color:#8a5700;border:1px solid #e7bd62':'background:var(--card,#fff);color:var(--muted,#666);border:1px solid var(--border,#ddd)';
+        return '<span style="padding:6px 9px;border-radius:6px;font-size:13px;'+style+'">'+(done?'✓ ':active?'● ':'○ ')+step.label+(active?'（目前）':'')+'</span>';
+      }).join('<span style="color:var(--muted,#888)">›</span>')+(returned?'<strong style="color:#a15c00">已退回申請人修改</strong>':r.status==='approved'?'<strong style="color:#176b35">全部簽核完成</strong>':'')+'</div>';
+    };
     const renderCard=r=>{
       const stage=generalStageLabel[r.current_stage]||r.current_stage;
       const status=r.status==='approved'?'已核准結案':r.status==='returned'?'已退回補充':'簽核中';
