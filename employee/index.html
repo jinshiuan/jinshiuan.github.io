@@ -57,6 +57,15 @@
 
       <section id="page-overview" class="page">
         <div class="welcome"><div><p class="eyebrow light">今絢企業股份有限公司<br>JINSHIUAN AUTO PARTS LTD.</p><h1>您好，<span id="welcomeName">同仁</span></h1><p>在這裡查看假別餘額、提出申請與追蹤簽核進度。</p></div><div class="welcome-icon">☘</div></div>
+        <div class="section-heading"><div><p class="eyebrow">COMPANY ANNOUNCEMENTS</p><h3>公告事項</h3><p class="muted">公司最新公告與管理通知。</p></div></div>
+        <div class="panel" style="margin-bottom:22px">
+          <div id="announcementManager" class="hidden" style="padding-bottom:14px;border-bottom:1px solid var(--border,#ddd);margin-bottom:12px">
+            <label>公告標題<input id="announcementTitle" type="text" maxlength="200" placeholder="輸入公告標題"></label>
+            <label style="display:block;margin-top:10px">公告內容<textarea id="announcementBody" rows="4" maxlength="10000" placeholder="輸入公告內容"></textarea></label>
+            <div class="row-actions" style="margin-top:10px"><p id="announcementMessage" class="message"></p><button class="primary" type="button" id="saveAnnouncementButton">發布公告</button></div>
+          </div>
+          <div id="announcementList"><p class="muted">公告載入中…</p></div>
+        </div>
         <div class="stat-grid">
           <article class="stat-card"><span>特休剩餘時數</span><strong id="balanceValue">—</strong><small>小時</small></article>
           <article class="stat-card"><span>累計已使用特休</span><strong id="usedValue">—</strong><small>小時</small></article>
@@ -67,15 +76,6 @@
           <article class="stat-card"><span>當月事假</span><strong id="monthlyPersonalLeaveValue">—</strong><small>小時</small></article>
           <article class="stat-card"><span>當月加班</span><strong id="monthlyOvertimeValue">—</strong><small>小時</small></article>
           <article class="stat-card"><span>當月補休</span><strong id="monthlyCompLeaveValue">—</strong><small>小時</small></article>
-        </div>
-        <div class="section-heading"><div><p class="eyebrow">COMPANY ANNOUNCEMENTS</p><h3>公告事項</h3><p class="muted">公司最新公告與管理通知。</p></div></div>
-        <div class="panel" style="margin-bottom:22px">
-          <div id="announcementManager" class="hidden" style="padding-bottom:14px;border-bottom:1px solid var(--border,#ddd);margin-bottom:12px">
-            <label>公告標題<input id="announcementTitle" type="text" maxlength="200" placeholder="輸入公告標題"></label>
-            <label style="display:block;margin-top:10px">公告內容<textarea id="announcementBody" rows="4" maxlength="10000" placeholder="輸入公告內容"></textarea></label>
-            <div class="row-actions" style="margin-top:10px"><p id="announcementMessage" class="message"></p><button class="primary" type="button" id="saveAnnouncementButton">發布公告</button></div>
-          </div>
-          <div id="announcementList"><p class="muted">公告載入中…</p></div>
         </div>
         <div class="section-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h3>最近請假紀錄</h3></div><button class="secondary" data-goto="history">查看全部</button></div>
         <div id="recentRequests" class="panel"><p class="muted">載入中…</p></div>
