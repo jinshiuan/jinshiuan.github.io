@@ -68,6 +68,7 @@
     $('attendanceArchiveNav').classList.toggle('hidden',profile.role!=='admin');
     $('certificateArchiveNav').classList.remove('hidden');
     $('certificateArchiveManagement').classList.toggle('hidden',!(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no)));
+    $('announcementManager').classList.toggle('hidden',!canManageAnnouncements());
     if(profile.must_change_password) $('passwordDialog').showModal();
   }
   let monthlySummaryRequests=[];
@@ -107,6 +108,39 @@
     $('monthlyOvertimeValue').textContent=sumOvertime.toFixed(1).replace(/\.0$/,'');
     $('monthlySummaryTitle').textContent=year+'年'+month+'月個人統計';
   }
+  const canManageAnnouncements=()=>profile?.is_active===true&&(profile.role==='admin'||['JIN201001','JIN210823'].includes(profile.employee_no));
+  async function loadAnnouncements(){
+    const box=$('announcementList'); if(!box)return;
+    box.innerHTML='<p class="muted">公告載入中…</p>';
+    const {data,error}=await client.from('announcements').select('*').order('created_at',{ascending:false});
+    if(error){box.textContent='公告讀取失敗：'+error.message;return;}
+    box.innerHTML=(data||[]).map(a=>'<article class="announcement-item" style="padding:14px 0;border-bottom:1px solid var(--border,#ddd)"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0;flex:1"><b>'+esc(a.title)+'</b><p style="white-space:pre-wrap;margin:8px 0">'+esc(a.body)+'</p><small class="muted">'+esc(a.author_name)+'｜'+new Date(a.created_at).toLocaleString('zh-TW')+'</small></div>'+(canManageAnnouncements()?'<div class="row-actions"><button type="button" class="secondary" data-ann-edit="'+a.id+'">編輯</button><button type="button" class="danger" data-ann-delete="'+a.id+'">刪除</button></div>':'')+'</div></article>').join('')||'<p class="muted">目前沒有公告事項。</p>';
+    box.querySelectorAll('[data-ann-edit]').forEach(b=>b.addEventListener('click',()=>editAnnouncement(b.dataset.annEdit,data)));
+    box.querySelectorAll('[data-ann-delete]').forEach(b=>b.addEventListener('click',()=>deleteAnnouncement(b.dataset.annDelete)));
+  }
+  async function saveAnnouncement(){
+    const title=$('announcementTitle').value.trim(), body=$('announcementBody').value.trim();
+    if(!title||!body){say('announcementMessage','請填寫公告標題及內容。');return;}
+    const button=$('saveAnnouncementButton');button.disabled=true;
+    const {error}=await client.from('announcements').insert({title,body,author_user_id:currentUser.id,author_name:profile.full_name});
+    button.disabled=false;
+    if(error){say('announcementMessage','發布失敗：'+error.message);return;}
+    $('announcementTitle').value='';$('announcementBody').value='';
+    say('announcementMessage','公告已發布。');await loadAnnouncements();
+  }
+  async function editAnnouncement(id,rows){
+    const item=rows.find(x=>x.id===id);if(!item)return;
+    const title=prompt('修改公告標題：',item.title);if(title===null)return;
+    const body=prompt('修改公告內容：',item.body);if(body===null)return;
+    if(!title.trim()||!body.trim()){alert('標題及內容不可空白。');return;}
+    const {error}=await client.from('announcements').update({title:title.trim(),body:body.trim(),updated_at:new Date().toISOString()}).eq('id',id);
+    if(error){alert('公告修改失敗：'+error.message);return;}await loadAnnouncements();
+  }
+  async function deleteAnnouncement(id){
+    if(!confirm('確定刪除此公告？此動作無法復原。'))return;
+    const {error}=await client.from('announcements').delete().eq('id',id);
+    if(error){alert('公告刪除失敗：'+error.message);return;}await loadAnnouncements();
+  }
   async function loadOverview() {
     const [{data:ledger,error:le},{data:requests,error:re},{data:overtime,error:oe}] = await Promise.all([
       client.from('leave_ledger').select('hours,entry_type,created_at,note').eq('employee_user_id',currentUser.id),
@@ -127,6 +161,7 @@
     const ledgerRows=(ledger||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     const ledgerLabel={grant:'年度給假／補入',deduction:'特休扣抵',adjustment:'人工調整',reversal:'扣抵返還'};
     $('ledgerHistory').innerHTML=ledgerRows.map(x=>`<div class="request-row"><div><b>${ledgerLabel[x.entry_type]||x.entry_type}</b><div class="muted">${new Date(x.created_at).toLocaleDateString('zh-TW')}</div></div><div>${Number(x.hours)>0?'+':''}${Number(x.hours)} 小時</div><div class="muted">${esc(x.note||'')}</div><div></div></div>`).join('')||'<p class="muted">尚無特休異動明細。</p>';
+    await loadAnnouncements();
   }
   async function loadRequests() {
     const {data,error}=await client.from('leave_requests').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
@@ -1040,6 +1075,7 @@
     $('toggleLoginPassword').textContent=visible?'顯示':'隱藏';
     $('toggleLoginPassword').setAttribute('aria-label',visible?'顯示密碼':'隱藏密碼');
   });
+  $('saveAnnouncementButton').addEventListener('click',saveAnnouncement);
   $('loginForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const submitButton=$('loginForm').querySelector('button[type="submit"]');
