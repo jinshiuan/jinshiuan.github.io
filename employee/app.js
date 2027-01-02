@@ -328,7 +328,7 @@
     $('leaveBalanceList').innerHTML='<p class="muted">統計資料載入中…</p>';
     const {data:people,error}=await client.from('employee_profiles')
       .select('user_id,employee_no,full_name,department,is_active')
-      .order('department').order('employee_no');
+      .order('employee_no');
     if(error){$('leaveBalanceList').textContent='讀取員工資料失敗：'+error.message;return;}
     const ids=(people||[]).map(p=>p.user_id);
     const {data:ledger,error:ledgerError}=ids.length
@@ -405,7 +405,7 @@
     if(syncResult.error||syncResult.data?.success===false) console.error('停用員工登入封鎖同步未完全成功：',syncResult.error||syncResult.data);
     const {data,error}=await client.from('employee_profiles')
       .select('user_id,employee_no,full_name,job_title,department,hire_date,role,is_active')
-      .order('department').order('employee_no');
+      .order('employee_no');
     if(error){$('employeeList').textContent='讀取失敗：'+error.message;return;}
     employeeCache=data||[];
     const ids=employeeCache.map(e=>e.user_id);
